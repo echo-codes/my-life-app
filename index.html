@@ -1042,6 +1042,7 @@
   .section-link{ font-size:12px; color:var(--amber); text-decoration:underline; cursor:pointer; margin-left:auto; text-transform:none; letter-spacing:0; }
 
   /* ---- Checklist notes ---- */
+  .note-title{ font-weight:600; font-size:16px; padding:2px 0 8px; }
   .check-toggle{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-dim); }
   .check-toggle input{ width:auto; }
   .note-list-row{ display:flex; align-items:center; gap:8px; }
@@ -1321,6 +1322,7 @@
       <input type="hidden" id="note-editing-id" value="">
       <textarea id="note-text" placeholder="Jot it down"></textarea>
       <label class="check-toggle"><input type="checkbox" id="note-is-list" onchange="toggleNoteListMode()"> Make this a checklist</label>
+      <input type="text" id="note-title" placeholder="Checklist title" style="display:none;">
       <div id="note-list-editor" style="display:none;flex-direction:column;gap:8px;">
         <div id="note-list-items" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div><button class="btn" type="button" onclick="addNoteListItem()">+ Add item</button></div>
@@ -2758,6 +2760,7 @@ function openNewNoteForm(){
   document.getElementById('note-form-heading').textContent = 'New note';
   document.getElementById('note-save-btn').textContent = 'Save note';
   document.getElementById('note-delete-btn').style.display = 'none';
+  document.getElementById('note-title').value = '';
   setNoteListMode(false, []);
   document.getElementById('form-note').classList.add('open');
 }
@@ -2770,6 +2773,7 @@ function editNote(id){
   document.getElementById('note-form-heading').textContent = 'Edit note';
   document.getElementById('note-save-btn').textContent = 'Save changes';
   document.getElementById('note-delete-btn').style.display = 'inline-block';
+  document.getElementById('note-title').value = n.title || '';
   if(n.list && Array.isArray(n.items)) setNoteListMode(true, n.items.map(i => ({ id:i.id, text:i.text, done:!!i.done })));
   else setNoteListMode(false, []);
   document.getElementById('form-note').classList.add('open');
@@ -2785,6 +2789,7 @@ function saveNote(){
   const editingId = document.getElementById('note-editing-id').value;
   const isList = document.getElementById('note-is-list').checked;
   let text, items = null;
+  const title = isList ? document.getElementById('note-title').value.trim() : '';
   if(isList){
     items = noteDraftItems.map(i => ({ id:i.id, text:(i.text||'').trim(), done:!!i.done })).filter(i => i.text);
     if(!items.length) return;
@@ -2797,11 +2802,11 @@ function saveNote(){
     const n = data.notes.find(x => x.id === editingId);
     if(n){
       n.text = text;
-      if(isList){ n.list = true; n.items = items; } else { delete n.list; delete n.items; }
+      if(isList){ n.list = true; n.items = items; if(title) n.title = title; else delete n.title; } else { delete n.list; delete n.items; delete n.title; }
     }
   } else {
     const n = { id: uid(), text, createdAt: Date.now() };
-    if(isList){ n.list = true; n.items = items; }
+    if(isList){ n.list = true; n.items = items; if(title) n.title = title; }
     data.notes.unshift(n);
   }
   saveData();
@@ -4072,7 +4077,7 @@ function renderAll(){
   if(data.notes.length){
     const n = data.notes[0];
     noteEl.innerHTML = `<div class="note-card" style="border-bottom:none;padding:12px 0;">
-      ${n.list && Array.isArray(n.items) ? checklistHtml(n, false) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
+      ${n.list && Array.isArray(n.items) ? noteTitleHtml(n) + checklistHtml(n, false) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
     </div>`;
   } else {
     noteEl.innerHTML = '<div class="empty">No notes yet.</div>';
@@ -4147,10 +4152,11 @@ function renderAll(){
   const notesEl = document.getElementById('notes-list');
   notesEl.innerHTML = data.notes.length ? data.notes.map(n => `
     <div class="note-card" style="cursor:pointer;" onclick="editNote('${n.id}')">
-      ${n.list && Array.isArray(n.items) ? checklistHtml(n, true) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
+      ${n.list && Array.isArray(n.items) ? noteTitleHtml(n) + checklistHtml(n, true) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
       <div class="note-meta">
         <span class="mono">${new Date(n.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span>
         ${n.list && Array.isArray(n.items) && n.items.some(i => i.done) ? `<span class="del" onclick="event.stopPropagation(); clearCheckedNoteItems('${n.id}')">clear checked</span>` : ''}
+        <span class="del" onclick="event.stopPropagation(); editNote('${n.id}')">edit</span>
         <span class="del" onclick="event.stopPropagation(); deleteNote('${n.id}')">delete</span>
       </div>
     </div>`).join('') : '<div class="empty">No notes yet. Jot something down.</div>';
@@ -4233,6 +4239,10 @@ function checklistToText(items){
   return items.map(i => (i.done ? '[x] ' : '[] ') + i.text).join('\n');
 }
 
+function noteTitleHtml(n){
+  return `<div class="note-title">${n.title ? escapeHtml(n.title) : '<span style="opacity:.55;font-weight:400;">Untitled checklist</span>'}</div>`;
+}
+
 function checklistHtml(n, interactive){
   if(!n.items.length) return '<div class="empty" style="padding:6px 0;">No items left.</div>';
   return n.items.map(i => `
@@ -4270,6 +4280,7 @@ function setNoteListMode(on, items){
 function applyNoteListUI(){
   const on = document.getElementById('note-is-list').checked;
   document.getElementById('note-text').style.display = on ? 'none' : '';
+  document.getElementById('note-title').style.display = on ? '' : 'none';
   document.getElementById('note-list-editor').style.display = on ? 'flex' : 'none';
   if(on) renderNoteListEditor();
 }
