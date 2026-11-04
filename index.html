@@ -656,6 +656,7 @@
   body.personal-mode .mode-switch{ color:var(--ink); }
   body.others-mode .mode-switch{ color:var(--ink); }
 
+  .drive-status{ display:block; font-size:11px; color:var(--ink-dim); margin-top:4px; }
   .backup-switch{
     font-family:'Quicksand',system-ui,sans-serif;
     font-weight:600;
@@ -1075,7 +1076,9 @@
       <button class="backup-switch" onclick="exportBackup()" title="Download a backup file">⇩ Backup</button>
       <button class="backup-switch" onclick="triggerImport()" title="Restore from a backup file">⇧ Restore</button>
       <input type="file" id="import-file-input" accept="application/json" style="display:none;" onchange="importBackup(this)">
+      <button class="backup-switch" id="drive-btn" onclick="driveButtonClick()" title="Keep your Google Sheets up to date">☁ Drive</button>
       <span class="signout-link" id="signout-link" style="display:none;" onclick="signOutUser()">Sign out</span>
+      <span class="drive-status" id="drive-status"></span>
     </span>
     <div id="mode-buttons" class="mode-buttons-stack"></div>
   </div>
@@ -1194,6 +1197,7 @@
       <input type="text" id="sched-title" placeholder="What is it">
       <input type="text" id="sched-employer" placeholder="Employer">
       <input type="text" id="sched-venue" placeholder="Venue / location (optional)">
+      <input type="text" inputmode="decimal" id="sched-rate" placeholder="Rate $/hr (optional)">
       <input type="url" id="sched-email-link" placeholder="Email link (optional)">
       <textarea id="sched-notes" placeholder="Notes (optional)"></textarea>
       <div class="form-row" id="sched-repeat-row">
@@ -2177,7 +2181,9 @@ async function saveData(){
     }
   }catch(e){
     console.error('Could not save', e);
+    return;
   }
+  if(typeof driveQueueSync === 'function') driveQueueSync();
 }
 
 function exportBackup(){
@@ -2569,6 +2575,7 @@ function resetScheduleForm(){
   document.getElementById('sched-title').value = '';
   document.getElementById('sched-employer').value = '';
   document.getElementById('sched-venue').value = '';
+  document.getElementById('sched-rate').value = '';
   document.getElementById('sched-email-link').value = '';
   document.getElementById('sched-notes').value = '';
   document.getElementById('sched-repeat').value = 'none';
@@ -2593,6 +2600,7 @@ function editSchedule(id){
   document.getElementById('sched-title').value = s.title || '';
   document.getElementById('sched-employer').value = s.employer || s.client || '';
   document.getElementById('sched-venue').value = s.venue || '';
+  document.getElementById('sched-rate').value = s.rate || '';
   document.getElementById('sched-email-link').value = s.emailLink || '';
   document.getElementById('sched-notes').value = s.notes || '';
   document.getElementById('sched-repeat').value = 'none';
@@ -2614,6 +2622,7 @@ function duplicateSchedule(){
   const title = document.getElementById('sched-title').value;
   const employer = document.getElementById('sched-employer').value;
   const venue = document.getElementById('sched-venue').value;
+  const rate = document.getElementById('sched-rate').value;
   const emailLink = document.getElementById('sched-email-link').value;
   const notes = document.getElementById('sched-notes').value;
   resetScheduleForm();
@@ -2624,6 +2633,7 @@ function duplicateSchedule(){
   document.getElementById('sched-title').value = title;
   document.getElementById('sched-employer').value = employer;
   document.getElementById('sched-venue').value = venue;
+  document.getElementById('sched-rate').value = rate;
   document.getElementById('sched-email-link').value = emailLink;
   document.getElementById('sched-notes').value = notes;
   document.getElementById('schedule-form-heading').textContent = 'New entry (duplicate)';
@@ -2658,6 +2668,7 @@ function saveSchedule(){
   const title = document.getElementById('sched-title').value.trim();
   const employer = document.getElementById('sched-employer').value.trim();
   const venue = document.getElementById('sched-venue').value.trim();
+  const rate = document.getElementById('sched-rate').value.trim();
   const emailLink = document.getElementById('sched-email-link').value.trim();
   const notes = document.getElementById('sched-notes').value.trim();
   const repeat = document.getElementById('sched-repeat').value;
@@ -2666,19 +2677,20 @@ function saveSchedule(){
   if(type === 'call' && !employer){ return; }
   if(editingId){
     const item = data.schedule.find(s => s.id === editingId);
-    if(item){ Object.assign(item, { date, type, time, endTime, title, employer, venue, notes, emailLink }); }
+    if(item){ Object.assign(item, { date, type, time, endTime, title, employer, venue, notes, emailLink });
+      if(rate) item.rate = rate; else delete item.rate; }
   } else if(repeat !== 'none' && repeatUntil){
     const seriesId = uid();
     let d = new Date(date + 'T00:00:00');
     const until = new Date(repeatUntil + 'T00:00:00');
     let count = 0;
     while(d <= until && count < 52){
-      data.schedule.push({ id: uid(), seriesId, date: isoOf(d), time, endTime, title, employer, venue, notes, type, emailLink });
+      data.schedule.push({ id: uid(), seriesId, date: isoOf(d), time, endTime, title, employer, venue, notes, type, emailLink, ...(rate ? { rate } : {}) });
       d = addRepeatInterval(d, repeat);
       count++;
     }
   } else {
-    data.schedule.push({ id: uid(), date, time, endTime, title, employer, venue, notes, type, emailLink });
+    data.schedule.push({ id: uid(), date, time, endTime, title, employer, venue, notes, type, emailLink, ...(rate ? { rate } : {}) });
   }
   data.schedule.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
   saveData();
@@ -4967,6 +4979,128 @@ function installInlineEditing(){
 }
 
 installInlineEditing();
+
+// =====================================================================
+// GOOGLE DRIVE SYNC: writes life-app-sync.json so the Sheets script can read it
+// Only schedule, bills and tasks are shared. Journal and notes never leave the app.
+// =====================================================================
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_FILE_NAME = 'life-app-sync.json';
+let driveToken = '', driveTokenExp = 0, driveTimer = null, driveBusy = false, driveError = '';
+
+function driveGet(k){ try{ return localStorage.getItem('lifeapp_drive_' + k) || ''; }catch(e){ return ''; } }
+function driveSet(k, v){ try{ if(v) localStorage.setItem('lifeapp_drive_' + k, v); else localStorage.removeItem('lifeapp_drive_' + k); }catch(e){} }
+function driveTokenOk(){ return !!driveToken && Date.now() < driveTokenExp; }
+
+function renderDriveStatus(){
+  const el = document.getElementById('drive-status'), btn = document.getElementById('drive-btn');
+  if(!el || !btn) return;
+  const last = driveGet('last');
+  const lastTxt = last ? 'Last synced ' + new Date(Number(last)).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+  if(driveError){ el.textContent = driveError; btn.textContent = '☁ Reconnect'; return; }
+  if(!driveGet('connected')){ el.textContent = ''; btn.textContent = '☁ Connect to Drive'; return; }
+  if(!driveTokenOk()){ el.textContent = (lastTxt ? lastTxt + '. ' : '') + 'Tap Reconnect to sync.'; btn.textContent = '☁ Reconnect'; return; }
+  el.textContent = lastTxt || 'Connected. Waiting for first sync.';
+  btn.textContent = '☁ Sync now';
+}
+
+function driveButtonClick(){
+  if(driveTokenOk()){ driveSyncNow(true); return; }
+  connectDrive();
+}
+
+async function connectDrive(){
+  if(!fbAuth || !fbUser){ alert('Drive sync needs you to be signed in with Google on the live app.'); return; }
+  try{
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope(DRIVE_SCOPE);
+    if(fbUser.email) provider.setCustomParameters({ login_hint: fbUser.email });
+    const res = await fbUser.reauthenticateWithPopup(provider);
+    const tok = res && res.credential && res.credential.accessToken;
+    if(!tok) throw new Error('Google did not return Drive access.');
+    driveToken = tok; driveTokenExp = Date.now() + 55 * 60 * 1000;
+    driveError = '';
+    driveSet('connected', '1');
+    await driveSyncNow(true);
+  }catch(e){
+    console.error('Drive connect failed', e);
+    if(e && e.code === 'auth/popup-closed-by-user') return;
+    driveError = 'Drive connect failed. Tap to try again.';
+    renderDriveStatus();
+    alert('Could not connect to Drive: ' + (e && e.message ? e.message : e));
+  }
+}
+
+function driveQueueSync(){
+  if(!driveTokenOk()) return;
+  clearTimeout(driveTimer);
+  driveTimer = setTimeout(() => driveSyncNow(false), 4000);
+}
+
+function driveSyncPayload(){
+  return {
+    version: 1,
+    syncedAt: new Date().toISOString(),
+    schedule: data.schedule || [],
+    bills: data.bills || [],
+    tasks: data.tasks || []
+  };
+}
+
+async function driveFetch(url, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({ Authorization: 'Bearer ' + driveToken }, opts.headers || {});
+  const r = await fetch(url, opts);
+  if(r.status === 401){ driveToken = ''; driveTokenExp = 0; throw new Error('expired'); }
+  if(!r.ok){ throw new Error('Drive said ' + r.status + ': ' + (await r.text()).slice(0, 200)); }
+  return r;
+}
+
+async function driveFindFileId(){
+  let id = driveGet('fileId');
+  if(id) return id;
+  const q = encodeURIComponent("name='" + DRIVE_FILE_NAME + "' and trashed=false");
+  const r = await driveFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id)&spaces=drive');
+  const j = await r.json();
+  id = j.files && j.files[0] ? j.files[0].id : '';
+  if(id) driveSet('fileId', id);
+  return id;
+}
+
+async function driveSyncNow(manual){
+  if(driveBusy || !driveTokenOk() || !dataLoadedSuccessfully) return;
+  driveBusy = true;
+  const btn = document.getElementById('drive-btn');
+  if(manual && btn) btn.textContent = '☁ Syncing…';
+  try{
+    const body = JSON.stringify(driveSyncPayload());
+    let id = await driveFindFileId();
+    if(id){
+      try{
+        await driveFetch('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media', { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body });
+      }catch(e){
+        if(/Drive said 404/.test(e.message)){ driveSet('fileId', ''); id = ''; } else throw e;
+      }
+    }
+    if(!id){
+      const boundary = 'lifeapp' + Date.now();
+      const multi = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: DRIVE_FILE_NAME, mimeType: 'application/json' }) +
+        '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + boundary + '--';
+      const r = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method:'POST', headers:{ 'Content-Type':'multipart/related; boundary=' + boundary }, body: multi });
+      const j = await r.json();
+      driveSet('fileId', j.id);
+    }
+    driveSet('last', String(Date.now()));
+    driveError = '';
+  }catch(e){
+    console.error('Drive sync failed', e);
+    driveError = e.message === 'expired' ? '' : 'Drive sync failed. Tap to retry.';
+  }
+  driveBusy = false;
+  renderDriveStatus();
+}
+
+renderDriveStatus();
 
 renderModeButtons();
 
