@@ -995,6 +995,65 @@
     cursor:pointer;
     display:none;
   }
+
+  /* ---- Home mode (reuses the Others-mode shapes, own warm palette) ---- */
+  body.home-mode{
+    --bg:#F8F0E7;
+    --panel:#FFFFFF;
+    --ink:#4A3426;
+    --ink-dim:#9A7B66;
+    --amber:#C9693B;
+    --slate:#3F8F86;
+    --rule:#EBDCCB;
+    --danger:#C1523D;
+    --done:#6E9B5C;
+  }
+  #nav-home{ display:none; }
+  body.home-mode #nav-others{ display:none; }
+  body.home-mode #nav-home{ display:flex; }
+
+  /* ---- Inline editing: the form opens right under the item you tapped ---- */
+  .add-form.inline-edit{ margin:8px 0 16px; border-color:var(--amber); box-shadow:0 2px 10px rgba(0,0,0,0.12); }
+
+  /* ---- Cleaning ---- */
+  .clean-banner{ font-size:12.5px; color:var(--ink-dim); background:var(--panel); border:1px dashed var(--rule); border-radius:12px; padding:9px 12px; margin-bottom:16px; line-height:1.45; }
+  .clean-row{ display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px dashed var(--rule); }
+  .clean-row:last-child{ border-bottom:none; }
+  .clean-row .body{ flex:1; min-width:0; }
+  .clean-row .title{ font-size:14.5px; }
+  .clean-row .title.done{ text-decoration:line-through; color:var(--ink-dim); }
+  .clean-row .sub{ font-size:12px; color:var(--ink-dim); margin-top:2px; }
+  .clean-row.off{ opacity:0.5; }
+  .clean-due-over{ color:var(--danger); font-weight:600; }
+  .clean-tag{ display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:0.04em; border:1px solid var(--rule); border-radius:10px; padding:1px 7px; margin-left:6px; color:var(--ink-dim); vertical-align:1px; }
+  .clean-tag.ab{ color:var(--amber); border-color:var(--amber); }
+  .clean-link{ font-size:12px; color:var(--ink-dim); text-decoration:underline; cursor:pointer; white-space:nowrap; background:none; border:none; font-family:inherit; padding:2px 4px; }
+  .clean-actions{ display:flex; gap:10px; align-items:center; flex-shrink:0; }
+  .clean-energy{ margin:12px 0 4px; }
+  .clean-energy-card{ margin-top:10px; background:var(--panel); border:1px dashed var(--amber); border-radius:12px; padding:12px; font-size:14px; }
+  .clean-energy-card .sub{ font-size:12.5px; color:var(--ink-dim); margin:4px 0 10px; }
+  .clean-group-head{ font-size:12px; letter-spacing:0.05em; color:var(--ink-dim); font-weight:600; margin:18px 0 2px; border-bottom:1px dashed var(--rule); padding-bottom:6px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .clean-nudge{ font-size:12px; color:var(--ink-dim); background:rgba(201,105,59,0.10); border-radius:8px; padding:6px 9px; margin-top:6px; }
+  .clean-nudge button{ font-family:inherit; font-size:12px; margin-left:6px; background:none; border:none; color:var(--amber); text-decoration:underline; cursor:pointer; padding:0; }
+  .toggle-pill{ width:34px; height:20px; border-radius:10px; background:var(--rule); position:relative; cursor:pointer; flex-shrink:0; margin-top:2px; border:none; padding:0; }
+  .toggle-pill::after{ content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left 0.12s ease; }
+  .toggle-pill.on{ background:var(--amber); }
+  .toggle-pill.on::after{ left:16px; }
+  .section-link{ font-size:12px; color:var(--amber); text-decoration:underline; cursor:pointer; margin-left:auto; text-transform:none; letter-spacing:0; }
+
+  /* ---- Checklist notes ---- */
+  .check-toggle{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-dim); }
+  .check-toggle input{ width:auto; }
+  .note-list-row{ display:flex; align-items:center; gap:8px; }
+  .note-list-row input[type="text"]{ flex:1; }
+  .note-list-row .checkbox{ flex-shrink:0; cursor:pointer; }
+  .note-list-row .x{ cursor:pointer; color:var(--ink-dim); padding:0 4px; }
+  .check-item{ display:flex; align-items:flex-start; gap:10px; padding:4px 0; font-size:14.5px; }
+  .check-item .checkbox{ flex-shrink:0; margin-top:1px; }
+  .check-item .t.done{ text-decoration:line-through; color:var(--ink-dim); }
+
+  /* ---- Routine step links ---- */
+  .step-link{ font-size:12px; color:var(--amber); text-decoration:underline; cursor:pointer; white-space:nowrap; margin-left:8px; }
 </style>
 
 <div id="app">
@@ -1039,6 +1098,11 @@
     </div>
 
     <div class="section">
+      <div class="section-label"><span>Cleaning today</span><span class="section-link" onclick="openStepLink('cleaning')">Open ›</span></div>
+      <div id="today-cleaning"></div>
+    </div>
+
+    <div class="section">
       <div class="section-label"><span>Habits today</span></div>
       <div id="today-habits"></div>
     </div>
@@ -1076,6 +1140,17 @@
       </div>
       <div class="routine-today-body" id="routine-today-body-morning">
         <div id="routine-today-list-morning"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="routine-today-head" onclick="toggleRoutinePanel('afternoon')">
+        <span>Afternoon routine</span>
+        <span class="routine-progress" id="routine-progress-afternoon"></span>
+        <span class="chevron" id="routine-chevron-afternoon">›</span>
+      </div>
+      <div class="routine-today-body" id="routine-today-body-afternoon">
+        <div id="routine-today-list-afternoon"></div>
       </div>
     </div>
 
@@ -1245,6 +1320,11 @@
       <div class="form-heading" id="note-form-heading">New note</div>
       <input type="hidden" id="note-editing-id" value="">
       <textarea id="note-text" placeholder="Jot it down"></textarea>
+      <label class="check-toggle"><input type="checkbox" id="note-is-list" onchange="toggleNoteListMode()"> Make this a checklist</label>
+      <div id="note-list-editor" style="display:none;flex-direction:column;gap:8px;">
+        <div id="note-list-items" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div><button class="btn" type="button" onclick="addNoteListItem()">+ Add item</button></div>
+      </div>
       <div class="form-actions">
         <button class="btn" id="note-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromNoteForm()">Delete</button>
         <button class="btn" onclick="toggleForm('note')">Cancel</button>
@@ -1447,6 +1527,67 @@
     <div id="bills-list" style="padding-bottom:60px;"></div>
   </div>
 
+  <!-- CLEANING -->
+  <div class="view" id="view-cleaning">
+    <div class="view-title">Cleaning</div>
+    <div id="clean-banner"></div>
+
+    <div class="section">
+      <div class="section-label"><span>Today</span></div>
+      <div id="clean-today"></div>
+      <div class="clean-energy">
+        <button class="btn" onclick="cleanEnergyOpen()">⚡ I have energy</button>
+        <div id="clean-energy-panel"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label"><span>Coming up this week</span></div>
+      <div id="clean-upcoming"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-label"><span>All cleaning tasks</span></div>
+      <div class="fab" onclick="openNewCleaningForm()"><span class="plus">+</span> Add a task</div>
+      <div class="add-form" id="form-cleaning">
+        <div class="form-heading" id="cleaning-form-heading">New cleaning task</div>
+        <input type="hidden" id="cleaning-editing-id" value="">
+        <input type="text" id="cleaning-name" placeholder="What needs doing?">
+        <div class="form-row">
+          <div>
+            <div class="field-label">Repeats</div>
+            <select id="cleaning-interval" onchange="cleaningIntervalChanged()"></select>
+          </div>
+          <div id="cleaning-custom-wrap" style="display:none;">
+            <div class="field-label">Every ___ days</div>
+            <input type="number" id="cleaning-custom" min="1" max="730" placeholder="days">
+          </div>
+          <div>
+            <div class="field-label">Minutes</div>
+            <input type="number" id="cleaning-minutes" min="1" max="240" placeholder="min">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <div class="field-label">Last done</div>
+            <input type="date" id="cleaning-last">
+          </div>
+          <div>
+            <div class="field-label">Next due</div>
+            <input type="date" id="cleaning-due">
+          </div>
+        </div>
+        <label class="check-toggle"><input type="checkbox" id="cleaning-on" checked> Active (turn off to pause this task)</label>
+        <div class="form-actions">
+          <button class="btn" id="cleaning-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromCleaningForm()">Delete</button>
+          <button class="btn" onclick="toggleForm('cleaning')">Cancel</button>
+          <button class="btn primary" id="cleaning-save-btn" onclick="saveCleaningTask()">Add task</button>
+        </div>
+      </div>
+      <div id="clean-all"></div>
+    </div>
+  </div>
+
   <!-- ROUTINES -->
   <div class="view" id="view-routines">
     <div class="view-title">Routines</div>
@@ -1462,9 +1603,51 @@
         <div class="form-heading" id="routine-morning-form-heading">New step</div>
         <input type="hidden" id="routine-morning-editing-id" value="">
         <input type="text" id="routine-morning-text" placeholder="Add a step">
+        <select id="routine-morning-link">
+          <option value="">Opens a screen when tapped (optional)</option>
+          <option value="habits">Opens Habits</option>
+          <option value="cleaning">Opens Cleaning</option>
+          <option value="tasks">Opens Tasks</option>
+          <option value="schedule">Opens Schedule</option>
+          <option value="notes">Opens Notes</option>
+          <option value="meals">Opens Meals</option>
+          <option value="bills">Opens Bills</option>
+          <option value="planning">Opens Planning</option>
+          <option value="pets">Opens Pets</option>
+        </select>
         <div class="form-actions">
           <button class="btn" onclick="toggleForm('routine-morning')">Cancel</button>
           <button class="btn primary" id="routine-morning-save-btn" onclick="saveRoutineItem('morning')">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="routine-block">
+      <div class="routine-head">
+        <span>Afternoon routine</span>
+      </div>
+      <div class="routine-progress-row" id="routine-progress-row-afternoon"></div>
+      <div id="routine-list-afternoon"></div>
+      <div class="fab" onclick="openNewRoutineForm('afternoon')"><span class="plus">+</span> Add step</div>
+      <div class="add-form" id="form-routine-afternoon">
+        <div class="form-heading" id="routine-afternoon-form-heading">New step</div>
+        <input type="hidden" id="routine-afternoon-editing-id" value="">
+        <input type="text" id="routine-afternoon-text" placeholder="Add a step">
+        <select id="routine-afternoon-link">
+          <option value="">Opens a screen when tapped (optional)</option>
+          <option value="habits">Opens Habits</option>
+          <option value="cleaning">Opens Cleaning</option>
+          <option value="tasks">Opens Tasks</option>
+          <option value="schedule">Opens Schedule</option>
+          <option value="notes">Opens Notes</option>
+          <option value="meals">Opens Meals</option>
+          <option value="bills">Opens Bills</option>
+          <option value="planning">Opens Planning</option>
+          <option value="pets">Opens Pets</option>
+        </select>
+        <div class="form-actions">
+          <button class="btn" onclick="toggleForm('routine-afternoon')">Cancel</button>
+          <button class="btn primary" id="routine-afternoon-save-btn" onclick="saveRoutineItem('afternoon')">Add</button>
         </div>
       </div>
     </div>
@@ -1480,6 +1663,18 @@
         <div class="form-heading" id="routine-night-form-heading">New step</div>
         <input type="hidden" id="routine-night-editing-id" value="">
         <input type="text" id="routine-night-text" placeholder="Add a step">
+        <select id="routine-night-link">
+          <option value="">Opens a screen when tapped (optional)</option>
+          <option value="habits">Opens Habits</option>
+          <option value="cleaning">Opens Cleaning</option>
+          <option value="tasks">Opens Tasks</option>
+          <option value="schedule">Opens Schedule</option>
+          <option value="notes">Opens Notes</option>
+          <option value="meals">Opens Meals</option>
+          <option value="bills">Opens Bills</option>
+          <option value="planning">Opens Planning</option>
+          <option value="pets">Opens Pets</option>
+        </select>
         <div class="form-actions">
           <button class="btn" onclick="toggleForm('routine-night')">Cancel</button>
           <button class="btn primary" id="routine-night-save-btn" onclick="saveRoutineItem('night')">Add</button>
@@ -1605,10 +1800,14 @@
   <nav id="nav-personal">
     <button data-view="habits" onclick="switchView('habits')"><span class="dot"></span>Habits</button>
     <button data-view="routines" onclick="switchView('routines')"><span class="dot"></span>Routines</button>
-    <button data-view="meals" onclick="switchView('meals')"><span class="dot"></span>Meals</button>
-    <button data-view="bills" onclick="switchView('bills')"><span class="dot"></span>Bills</button>
     <button data-view="planning" onclick="switchView('planning')"><span class="dot"></span>Planning</button>
     <button data-view="journal" onclick="switchView('journal')"><span class="dot"></span>Journal</button>
+  </nav>
+
+  <nav id="nav-home">
+    <button data-view="cleaning" onclick="switchView('cleaning')"><span class="dot"></span>Cleaning</button>
+    <button data-view="meals" onclick="switchView('meals')"><span class="dot"></span>Meals</button>
+    <button data-view="bills" onclick="switchView('bills')"><span class="dot"></span>Bills</button>
   </nav>
 
   <nav id="nav-others">
@@ -1624,7 +1823,8 @@ let data = { schedule: [], tasks: [], notes: [], habits: [], journal: [], meals:
 let loaded = false;
 let pickedMood = '🙂';
 let journalUnlocked = false;
-let routinePanelExpanded = { morning: false, night: false };
+let routinePanelExpanded = { morning: false, afternoon: false, night: false };
+let cleaningNeedsSave = false;
 let mealMode = 'plan';
 let currentMode = 'work';
 
@@ -1668,25 +1868,35 @@ function ensureShape(){
   data.tasks.forEach(t => { t.kind = t.kind || 'task'; });
 
   data.routines = data.routines || {};
-  ['morning','night'].forEach(key => {
+  ['morning','afternoon','night'].forEach(key => {
     const r = data.routines[key];
     if(Array.isArray(r)){
       // migrate old flat-array format
       data.routines[key] = { items: r, log: [] };
     } else if(!r){
       data.routines[key] = { items: [], log: [] };
+      if(key === 'afternoon'){
+        // First time this routine exists: start it with the steps from the plan.
+        data.routines.afternoon.items = [
+          { id:'rt_aft_habits', text:'Habits', done:false, link:'habits' },
+          { id:'rt_aft_email', text:'Check and send emails', done:false, link:'' },
+          { id:'rt_aft_clean', text:'Cleaning', done:false, link:'cleaning' }
+        ];
+        cleaningNeedsSave = true;
+      }
     } else {
       r.items = r.items || [];
       r.log = r.log || [];
     }
   });
   if(!data.routines.lastReset){ data.routines.lastReset = routineDayISO(); }
+  ensureCleaning();
 }
 
 function checkRoutineReset(){
   const currentDay = routineDayISO();
   if(data.routines.lastReset === currentDay) return;
-  ['morning','night'].forEach(key => {
+  ['morning','afternoon','night'].forEach(key => {
     const r = data.routines[key];
     if(r.items.length && r.items.every(i => i.done) && data.routines.lastReset){
       if(!r.log.includes(data.routines.lastReset)) r.log.push(data.routines.lastReset);
@@ -1714,6 +1924,7 @@ function routineStreak(key){
 const MODE_INFO = {
   work: { icon:'💼', label:'Work', bodyClass:null, defaultView:'today' },
   personal: { icon:'✦', label:'Personal', bodyClass:'personal-mode', defaultView:'habits' },
+  home: { icon:'🏠', label:'Home', bodyClass:'others-mode home-mode', defaultView:'cleaning' },
   others: { icon:'🐾', label:'Others', bodyClass:'others-mode', defaultView:'pets' }
 };
 
@@ -1725,8 +1936,8 @@ function renderModeButtons(){
 
 function switchMode(mode){
   currentMode = mode;
-  document.body.classList.remove('personal-mode','others-mode');
-  if(MODE_INFO[mode].bodyClass) document.body.classList.add(MODE_INFO[mode].bodyClass);
+  document.body.classList.remove('personal-mode','others-mode','home-mode');
+  if(MODE_INFO[mode].bodyClass) MODE_INFO[mode].bodyClass.split(' ').forEach(c => document.body.classList.add(c));
   renderModeButtons();
   switchView(MODE_INFO[mode].defaultView);
 }
@@ -1822,6 +2033,12 @@ function mergeRoutine(remoteR, localR){
   };
 }
 
+function mergeCleaning(remoteC, localC){
+  if(!localC) return remoteC;
+  if(!remoteC) return localC;
+  return { ...remoteC, ...localC, seeded: !!(remoteC.seeded || localC.seeded), tasks: mergeArraysById(remoteC.tasks, localC.tasks) };
+}
+
 function mergeDataForSave(remote, local){
   if(!remote) return local;
   const merged = { ...local };
@@ -1840,9 +2057,11 @@ function mergeDataForSave(remote, local){
   const localRoutines = local.routines || {};
   merged.routines = {
     morning: mergeRoutine(remoteRoutines.morning, localRoutines.morning),
+    afternoon: mergeRoutine(remoteRoutines.afternoon, localRoutines.afternoon),
     night: mergeRoutine(remoteRoutines.night, localRoutines.night),
     lastReset: (remoteRoutines.lastReset || '') > (localRoutines.lastReset || '') ? remoteRoutines.lastReset : localRoutines.lastReset
   };
+  merged.cleaning = mergeCleaning(remote.cleaning, local.cleaning);
   if(!merged.journalPin && remote.journalPin){ merged.journalPin = remote.journalPin; }
   return merged;
 }
@@ -1921,6 +2140,7 @@ async function loadData(){
   dataLoadedSuccessfully = !readFailed;
   if(dataLoadedSuccessfully){ checkRoutineReset(); }
   loaded = true;
+  if(dataLoadedSuccessfully && cleaningNeedsSave){ cleaningNeedsSave = false; saveData(); }
   document.getElementById('loading').style.display = 'none';
   document.getElementById('load-error-banner').style.display = readFailed ? 'block' : 'none';
   renderAll();
@@ -2295,6 +2515,7 @@ function switchView(name){
 function toggleForm(kind){
   const el = document.getElementById('form-' + kind);
   el.classList.toggle('open');
+  if(!el.classList.contains('open')) releaseForm(el.id);
 }
 
 function fmtDate(iso){
@@ -2537,6 +2758,7 @@ function openNewNoteForm(){
   document.getElementById('note-form-heading').textContent = 'New note';
   document.getElementById('note-save-btn').textContent = 'Save note';
   document.getElementById('note-delete-btn').style.display = 'none';
+  setNoteListMode(false, []);
   document.getElementById('form-note').classList.add('open');
 }
 
@@ -2548,6 +2770,8 @@ function editNote(id){
   document.getElementById('note-form-heading').textContent = 'Edit note';
   document.getElementById('note-save-btn').textContent = 'Save changes';
   document.getElementById('note-delete-btn').style.display = 'inline-block';
+  if(n.list && Array.isArray(n.items)) setNoteListMode(true, n.items.map(i => ({ id:i.id, text:i.text, done:!!i.done })));
+  else setNoteListMode(false, []);
   document.getElementById('form-note').classList.add('open');
 }
 
@@ -2559,13 +2783,26 @@ function deleteFromNoteForm(){
 
 function saveNote(){
   const editingId = document.getElementById('note-editing-id').value;
-  const text = document.getElementById('note-text').value.trim();
-  if(!text) return;
+  const isList = document.getElementById('note-is-list').checked;
+  let text, items = null;
+  if(isList){
+    items = noteDraftItems.map(i => ({ id:i.id, text:(i.text||'').trim(), done:!!i.done })).filter(i => i.text);
+    if(!items.length) return;
+    text = checklistToText(items);
+  } else {
+    text = document.getElementById('note-text').value.trim();
+    if(!text) return;
+  }
   if(editingId){
     const n = data.notes.find(x => x.id === editingId);
-    if(n) n.text = text;
+    if(n){
+      n.text = text;
+      if(isList){ n.list = true; n.items = items; } else { delete n.list; delete n.items; }
+    }
   } else {
-    data.notes.unshift({ id: uid(), text, createdAt: Date.now() });
+    const n = { id: uid(), text, createdAt: Date.now() };
+    if(isList){ n.list = true; n.items = items; }
+    data.notes.unshift(n);
   }
   saveData();
   toggleForm('note');
@@ -3646,6 +3883,7 @@ function renderPlanning(){
 function openNewRoutineForm(key){
   document.getElementById('routine-' + key + '-editing-id').value = '';
   document.getElementById('routine-' + key + '-text').value = '';
+  document.getElementById('routine-' + key + '-link').value = '';
   document.getElementById('routine-' + key + '-form-heading').textContent = 'New step';
   document.getElementById('routine-' + key + '-save-btn').textContent = 'Add';
   document.getElementById('form-routine-' + key).classList.add('open');
@@ -3656,6 +3894,7 @@ function editRoutineItem(key, id){
   if(!item) return;
   document.getElementById('routine-' + key + '-editing-id').value = item.id;
   document.getElementById('routine-' + key + '-text').value = item.text;
+  document.getElementById('routine-' + key + '-link').value = item.link || '';
   document.getElementById('routine-' + key + '-form-heading').textContent = 'Edit step';
   document.getElementById('routine-' + key + '-save-btn').textContent = 'Save changes';
   document.getElementById('form-routine-' + key).classList.add('open');
@@ -3665,12 +3904,13 @@ function saveRoutineItem(key){
   const editingId = document.getElementById('routine-' + key + '-editing-id').value;
   const input = document.getElementById('routine-' + key + '-text');
   const text = input.value.trim();
+  const link = document.getElementById('routine-' + key + '-link').value;
   if(!text) return;
   if(editingId){
     const item = data.routines[key].items.find(i => i.id === editingId);
-    if(item) item.text = text;
+    if(item){ item.text = text; item.link = link; }
   } else {
-    data.routines[key].items.push({ id: uid(), text, done:false });
+    data.routines[key].items.push({ id: uid(), text, done:false, link });
   }
   saveData();
   toggleForm('routine-' + key);
@@ -3696,13 +3936,17 @@ function toggleRoutinePanel(key){
   if(body) body.classList.toggle('expanded', routinePanelExpanded[key]);
 }
 
+function stepLinkHtml(i){
+  return (i.link && ROUTINE_LINKS[i.link]) ? `<span class="step-link" onclick="event.stopPropagation(); openStepLink('${i.link}')">Open ›</span>` : '';
+}
+
 function renderRoutineList(key, elId){
   const el = document.getElementById(elId);
   const items = data.routines[key].items;
   el.innerHTML = items.length ? items.map(i => `
     <div class="routine-row">
       <div class="checkbox ${i.done?'checked':''}" onclick="toggleRoutineItem('${key}','${i.id}')"></div>
-      <div class="body"><div class="title task-text ${i.done?'done':''}" style="cursor:pointer;" onclick="editRoutineItem('${key}','${i.id}')">${escapeHtml(i.text)}</div></div>
+      <div class="body"><div class="title task-text ${i.done?'done':''}" style="cursor:pointer;" onclick="editRoutineItem('${key}','${i.id}')">${escapeHtml(i.text)}${stepLinkHtml(i)}</div></div>
       <div class="del" onclick="deleteRoutineItem('${key}','${i.id}')">✕</div>
     </div>`).join('') : '<div class="empty">No steps yet. Add the first one.</div>';
 }
@@ -3736,14 +3980,14 @@ function renderRoutineProgress(key, elId){
 }
 
 function renderRoutines(){
-  renderRoutineList('morning', 'routine-list-morning');
-  renderRoutineList('night', 'routine-list-night');
-  renderRoutineProgress('morning', 'routine-progress-row-morning');
-  renderRoutineProgress('night', 'routine-progress-row-night');
+  ['morning','afternoon','night'].forEach(key => {
+    renderRoutineList(key, 'routine-list-' + key);
+    renderRoutineProgress(key, 'routine-progress-row-' + key);
+  });
 }
 
 function renderTodayRoutines(){
-  ['morning','night'].forEach(key => {
+  ['morning','afternoon','night'].forEach(key => {
     const items = data.routines[key].items;
     const doneCount = items.filter(i => i.done).length;
     const progEl = document.getElementById('routine-progress-' + key);
@@ -3752,7 +3996,7 @@ function renderTodayRoutines(){
     listEl.innerHTML = items.length ? items.map(i => `
       <div class="routine-row">
         <div class="checkbox ${i.done?'checked':''}" onclick="toggleRoutineItem('${key}','${i.id}')"></div>
-        <div class="body"><div class="title task-text ${i.done?'done':''}">${escapeHtml(i.text)}</div></div>
+        <div class="body"><div class="title task-text ${i.done?'done':''}">${escapeHtml(i.text)}${stepLinkHtml(i)}</div></div>
       </div>`).join('') : '<div class="empty">Nothing set up yet.</div>';
   });
 }
@@ -3828,7 +4072,7 @@ function renderAll(){
   if(data.notes.length){
     const n = data.notes[0];
     noteEl.innerHTML = `<div class="note-card" style="border-bottom:none;padding:12px 0;">
-      <div class="note-text">${escapeHtml(n.text)}</div>
+      ${n.list && Array.isArray(n.items) ? checklistHtml(n, false) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
     </div>`;
   } else {
     noteEl.innerHTML = '<div class="empty">No notes yet.</div>';
@@ -3903,9 +4147,10 @@ function renderAll(){
   const notesEl = document.getElementById('notes-list');
   notesEl.innerHTML = data.notes.length ? data.notes.map(n => `
     <div class="note-card" style="cursor:pointer;" onclick="editNote('${n.id}')">
-      <div class="note-text">${escapeHtml(n.text)}</div>
+      ${n.list && Array.isArray(n.items) ? checklistHtml(n, true) : `<div class="note-text">${escapeHtml(n.text)}</div>`}
       <div class="note-meta">
         <span class="mono">${new Date(n.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span>
+        ${n.list && Array.isArray(n.items) && n.items.some(i => i.done) ? `<span class="del" onclick="event.stopPropagation(); clearCheckedNoteItems('${n.id}')">clear checked</span>` : ''}
         <span class="del" onclick="event.stopPropagation(); deleteNote('${n.id}')">delete</span>
       </div>
     </div>`).join('') : '<div class="empty">No notes yet. Jot something down.</div>';
@@ -3921,6 +4166,8 @@ function renderAll(){
   renderPlants();
   renderFriends();
   renderBills();
+  renderCleaning();
+  renderTodayCleaning();
 }
 
 function safeUrl(u){
@@ -3939,6 +4186,776 @@ function escapeHtml(str){
   d.textContent = str;
   return d.innerHTML;
 }
+
+
+// =====================================================================
+// HOME: routine step links, checklist notes, cleaning, edit-in-place
+// =====================================================================
+
+// ---- Routine steps that open a screen ----
+const ROUTINE_LINKS = {
+  habits:{ mode:'personal', view:'habits' },
+  cleaning:{ mode:'home', view:'cleaning' },
+  tasks:{ mode:'work', view:'tasks' },
+  schedule:{ mode:'work', view:'schedule' },
+  notes:{ mode:'work', view:'notes' },
+  meals:{ mode:'home', view:'meals' },
+  bills:{ mode:'home', view:'bills' },
+  planning:{ mode:'personal', view:'planning' },
+  pets:{ mode:'others', view:'pets' }
+};
+
+function openStepLink(key){
+  const l = ROUTINE_LINKS[key];
+  if(!l) return;
+  if(currentMode !== l.mode) switchMode(l.mode);
+  switchView(l.view);
+  window.scrollTo(0, 0);
+}
+
+// ---- Checklist notes ----
+let noteDraftItems = [];
+
+function escapeAttr(str){ return escapeHtml(String(str == null ? '' : str)).replace(/"/g, '&quot;'); }
+
+// Turns "[] milk", "[x] eggs", "+ bread" or plain lines into checklist items.
+function parseChecklist(text){
+  return String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    let done = false, m;
+    if((m = l.match(/^\[\s*[xX✓]\s*\]\s*(.*)$/))){ done = true; l = m[1]; }
+    else if((m = l.match(/^\[\s*\]\s*(.*)$/))){ l = m[1]; }
+    else { l = l.replace(/^[+\-*•]\s*/, ''); }
+    return { id: uid(), text: l, done };
+  }).filter(i => i.text);
+}
+
+function checklistToText(items){
+  return items.map(i => (i.done ? '[x] ' : '[] ') + i.text).join('\n');
+}
+
+function checklistHtml(n, interactive){
+  if(!n.items.length) return '<div class="empty" style="padding:6px 0;">No items left.</div>';
+  return n.items.map(i => `
+    <div class="check-item"${interactive ? ` onclick="event.stopPropagation(); toggleNoteItem('${n.id}','${i.id}')"` : ''}>
+      <div class="checkbox ${i.done ? 'checked' : ''}"></div>
+      <div class="t ${i.done ? 'done' : ''}">${escapeHtml(i.text)}</div>
+    </div>`).join('');
+}
+
+function toggleNoteItem(noteId, itemId){
+  const n = data.notes.find(x => x.id === noteId);
+  const it = n && n.items && n.items.find(i => i.id === itemId);
+  if(!it) return;
+  it.done = !it.done;
+  n.text = checklistToText(n.items);
+  saveData();
+  renderAll();
+}
+
+function clearCheckedNoteItems(noteId){
+  const n = data.notes.find(x => x.id === noteId);
+  if(!n || !n.items) return;
+  n.items = n.items.filter(i => !i.done);
+  n.text = checklistToText(n.items);
+  saveData();
+  renderAll();
+}
+
+function setNoteListMode(on, items){
+  noteDraftItems = items.slice();
+  document.getElementById('note-is-list').checked = on;
+  applyNoteListUI();
+}
+
+function applyNoteListUI(){
+  const on = document.getElementById('note-is-list').checked;
+  document.getElementById('note-text').style.display = on ? 'none' : '';
+  document.getElementById('note-list-editor').style.display = on ? 'flex' : 'none';
+  if(on) renderNoteListEditor();
+}
+
+function toggleNoteListMode(){
+  const on = document.getElementById('note-is-list').checked;
+  const ta = document.getElementById('note-text');
+  if(on){
+    noteDraftItems = ta.value.trim() ? parseChecklist(ta.value) : [];
+    if(!noteDraftItems.length) noteDraftItems = [{ id: uid(), text: '', done: false }];
+  } else {
+    const kept = noteDraftItems.filter(i => (i.text || '').trim());
+    ta.value = kept.length ? checklistToText(kept.map(i => ({ ...i, text: i.text.trim() }))) : '';
+  }
+  applyNoteListUI();
+}
+
+function renderNoteListEditor(){
+  const el = document.getElementById('note-list-items');
+  el.innerHTML = noteDraftItems.map((it, idx) => `
+    <div class="note-list-row">
+      <div class="checkbox ${it.done ? 'checked' : ''}" onclick="toggleNoteDraftDone(${idx})"></div>
+      <input type="text" value="${escapeAttr(it.text)}" placeholder="Item" oninput="setNoteDraftText(${idx}, this.value)" onkeydown="noteDraftKey(event, ${idx})">
+      <span class="x" onclick="removeNoteDraftItem(${idx})">✕</span>
+    </div>`).join('');
+}
+
+function setNoteDraftText(idx, v){ if(noteDraftItems[idx]) noteDraftItems[idx].text = v; }
+function toggleNoteDraftDone(idx){ if(noteDraftItems[idx]){ noteDraftItems[idx].done = !noteDraftItems[idx].done; renderNoteListEditor(); } }
+function removeNoteDraftItem(idx){ noteDraftItems.splice(idx, 1); renderNoteListEditor(); }
+
+function addNoteListItem(afterIdx){
+  const at = (typeof afterIdx === 'number') ? afterIdx + 1 : noteDraftItems.length;
+  noteDraftItems.splice(at, 0, { id: uid(), text: '', done: false });
+  renderNoteListEditor();
+  const inputs = document.querySelectorAll('#note-list-items input[type="text"]');
+  if(inputs[at]) inputs[at].focus();
+}
+
+function noteDraftKey(e, idx){
+  if(e.key === 'Enter'){ e.preventDefault(); addNoteListItem(idx); }
+}
+
+// ---- Cleaning ----
+const CLEAN_STARTER = [
+  // id, name, minutes, every N days
+  ['cl_daily',      'Daily reset: dishes/dishwasher, wipe counters, quick tidy', 10, 1],
+  ['cl_towels',     'Wash kitchen and bathroom towels', 5, 7],
+  ['cl_kitchen',    'Kitchen: stovetop, microwave, appliance fronts', 15, 7],
+  ['cl_floors',     'Floors: vacuum and mop together', 25, 14],
+  ['cl_bath',       'Bathroom clean', 18, 14],
+  ['cl_dogbed',     'Wash dog bedding', 5, 14],
+  ['cl_sheets',     'Change sheets', 10, 14],
+  ['cl_bathmat',    'Wash bath mat', 5, 14],
+  ['cl_fridge_exp', 'Clean expired food out of the fridge', 10, 14],
+  ['cl_balcony',    'Sweep the balcony', 10, 30],
+  ['cl_dust',       'Dusting', 12, 30],
+  ['cl_shower',     'Scrub shower and tub', 20, 30],
+  ['cl_baseboards', 'Baseboards, door handles, light switches', 15, 30],
+  ['cl_oven',       'Clean the oven (if used)', 20, 30],
+  ['cl_trashcans',  'Wash trash cans', 10, 30],
+  ['cl_fridge_deep','Deep-clean fridge and freezer', 30, 90],
+  ['cl_under',      'Vacuum under furniture and mattress', 20, 90],
+  ['cl_pillows',    'Wash pillows and comforter', 15, 90],
+  ['cl_smoke',      'Test smoke and CO detectors', 5, 90],
+  ['cl_windows',    'Wash windows and blinds', 30, 180],
+  ['cl_descale',    'Descale kettle or coffee maker', 15, 365]
+];
+
+const CLEAN_INTERVALS = [[1,'Every day'],[7,'Every week'],[14,'Every 2 weeks'],[21,'Every 3 weeks'],[30,'Every month'],[60,'Every 2 months'],[90,'Every 3 months'],[120,'Every 4 months'],[180,'Every 6 months'],[365,'Every year']];
+
+function intervalLabel(n){
+  const f = CLEAN_INTERVALS.find(x => x[0] === n);
+  return f ? f[1] : 'Every ' + n + ' days';
+}
+
+function isoAdd(iso, days){
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return isoOf(d);
+}
+function daysBetween(aIso, bIso){
+  return Math.round((new Date(bIso + 'T00:00:00') - new Date(aIso + 'T00:00:00')) / 86400000);
+}
+function weekStartISO(iso){ return isoOf(startOfWeek(new Date(iso + 'T00:00:00'))); }
+
+function cleaningTasks(){ return data.cleaning.tasks; }
+function cleaningSettings(){ return data.cleaning.settings; }
+function findCleaning(id){ return cleaningTasks().find(t => t.id === id); }
+
+function ensureCleaning(){
+  let c = data.cleaning;
+  if(!c || !Array.isArray(c.tasks)){
+    c = data.cleaning = { tasks: [], settings: {}, pulled: { date: '', ids: [] }, seeded: false };
+  }
+  c.settings = Object.assign({ heavyHours: 8, mediumHours: 4, lightMin: 30, mediumMin: 20, heavyMin: 10, nudges: true }, c.settings || {});
+  c.pulled = c.pulled || { date: '', ids: [] };
+  c.tasks.forEach(t => {
+    t.doneLog = t.doneLog || [];
+    t.on = t.on !== false;
+    t.lastDone = t.lastDone || '';
+    t.due = t.due || '';
+    t.snoozeUntil = t.snoozeUntil || '';
+    t.minutes = Number(t.minutes) || 10;
+    t.interval = Number(t.interval) || 7;
+    t.daily = t.interval === 1;
+  });
+  if(!c.seeded){
+    CLEAN_STARTER.forEach(s => {
+      if(!c.tasks.find(t => t.id === s[0])){
+        c.tasks.push({ id: s[0], name: s[1], minutes: s[2], interval: s[3], daily: s[3] === 1, on: true, lastDone: '', due: '', snoozeUntil: '', doneLog: [] });
+      }
+    });
+    seedCleaningDues();
+    c.seeded = true;
+    cleaningNeedsSave = true;
+  }
+  // any task missing a due date (e.g. added by hand) gets one
+  c.tasks.forEach(t => { if(!t.due){ t.due = t.daily ? todayISO() : placeCleaningDue(t, todayISO(), isoAdd(todayISO(), Math.min(t.interval, 28))); } });
+}
+
+// How much cleaning is already planned in each week / on each day (all tasks except the one being placed).
+function cleaningLoad(excludeId){
+  const week = {}, day = {};
+  cleaningTasks().forEach(t => {
+    if(t.id === excludeId || t.daily || !t.on || !t.due) return;
+    const w = weekStartISO(t.due);
+    week[w] = (week[w] || 0) + t.minutes;
+    day[t.due] = (day[t.due] || 0) + t.minutes;
+  });
+  return { week, day };
+}
+
+// Pick the day in [from, to] where this task fits best: lightest week first, never piling past the daily cap.
+function placeCleaningDue(task, from, to){
+  if(to < from) to = from;
+  const L = cleaningLoad(task.id);
+  const cap = cleaningSettings().lightMin;
+  let best = null;
+  for(let d = from; d <= to; d = isoAdd(d, 1)){
+    const wl = L.week[weekStartISO(d)] || 0;
+    const dl = L.day[d] || 0;
+    const score = wl + (dl + task.minutes > cap ? 1000 : 0) + dl * 2 + daysBetween(from, d) * 0.05;
+    if(best === null || score < best.score) best = { d, score };
+  }
+  return best.d;
+}
+
+function seedCleaningDues(){
+  const today = todayISO();
+  const ordered = cleaningTasks().filter(t => !t.due).sort((a, b) => a.interval - b.interval || b.minutes - a.minutes);
+  ordered.forEach(t => {
+    if(t.daily){ t.due = today; return; }
+    let from = today, to;
+    if(t.interval <= 7) to = isoAdd(today, 6);
+    else if(t.interval <= 21) to = isoAdd(today, t.interval - 1);
+    else if(t.interval <= 45) to = isoAdd(today, 27);
+    else if(t.interval <= 200) to = isoAdd(today, 69);
+    else { from = isoAdd(today, 14); to = isoAdd(today, 83); }
+    t.due = placeCleaningDue(t, from, to);
+  });
+}
+
+function cleaningWindow(interval){
+  return interval >= 300 ? 14 : interval >= 150 ? 10 : interval >= 60 ? 7 : interval >= 28 ? 4 : interval >= 14 ? 2 : 0;
+}
+
+// After a task is done (or its settings change), work out the next due date.
+function rescheduleCleaning(t){
+  const today = todayISO();
+  const base = t.lastDone || today;
+  if(t.daily){ t.due = isoAdd(base, 1); return; }
+  const cand = isoAdd(base, t.interval);
+  const win = cleaningWindow(t.interval);
+  if(!t.lastDone){ t.due = placeCleaningDue(t, today, isoAdd(today, Math.min(t.interval, 28))); return; }
+  if(cand <= today || !win){ t.due = cand; return; }
+  const tomorrow = isoAdd(today, 1);
+  let lo = isoAdd(cand, -win);
+  if(lo < tomorrow) lo = tomorrow;
+  t.due = placeCleaningDue(t, lo, isoAdd(cand, win));
+}
+
+function completeCleaning(t, day){
+  t.prev = { day, lastDone: t.lastDone, due: t.due, doneLog: (t.doneLog || []).slice() };
+  t.lastDone = day;
+  t.snoozeUntil = '';
+  t.doneLog = (t.doneLog || []).filter(d => d !== day);
+  t.doneLog.push(day);
+  t.doneLog.sort();
+  t.doneLog = t.doneLog.slice(-8);
+  rescheduleCleaning(t);
+}
+
+function toggleCleaningDone(id){
+  const t = findCleaning(id);
+  if(!t) return;
+  const today = todayISO();
+  if(t.lastDone === today){
+    if(t.prev && t.prev.day === today){
+      t.lastDone = t.prev.lastDone; t.due = t.prev.due; t.doneLog = t.prev.doneLog; delete t.prev;
+    } else {
+      t.lastDone = ''; t.due = today;
+    }
+  } else {
+    completeCleaning(t, today);
+  }
+  saveData();
+  renderAll();
+}
+
+function toggleCleaningOn(id){
+  const t = findCleaning(id);
+  if(!t) return;
+  t.on = !t.on;
+  if(t.on && t.due && t.due < todayISO() && t.lastDone){ /* keep its history; it simply becomes due again */ }
+  saveData();
+  renderAll();
+}
+
+function cleaningNotToday(id){
+  const t = findCleaning(id);
+  if(!t) return;
+  t.snoozeUntil = isoAdd(todayISO(), 1);   // due date stays put, so the staggering isn't disturbed
+  const c = data.cleaning;
+  if(c.pulled.date === todayISO()) c.pulled.ids = c.pulled.ids.filter(x => x !== id);
+  saveData();
+  renderAll();
+}
+
+function workHoursOn(iso){
+  return data.schedule.filter(s => s.date === iso && (s.type || 'call') === 'call' && s.time).reduce((sum, s) => {
+    const a = minutesOf(s.time);
+    let b = s.endTime ? minutesOf(s.endTime) : a;
+    if(b <= a) b += 1440;
+    return sum + (b - a) / 60;
+  }, 0);
+}
+
+// What cleaning fits today, given how heavy the work day is. Overdue tasks go first.
+function cleaningPlanFor(iso){
+  const s = cleaningSettings();
+  const wh = workHoursOn(iso);
+  const mode = wh >= s.heavyHours ? 'heavy' : (wh >= s.mediumHours ? 'medium' : 'light');
+  const maxMin = mode === 'heavy' ? s.heavyMin : (mode === 'medium' ? s.mediumMin : s.lightMin);
+  const maxChunks = mode === 'heavy' ? 1 : 2;
+  const c = data.cleaning;
+  const tasks = cleaningTasks().filter(t => t.on && !t.daily);
+  const pulledIds = c.pulled.date === iso ? c.pulled.ids : [];
+  const daily = cleaningTasks().filter(t => t.on && t.daily);
+
+  const doneToday = tasks.filter(t => t.lastDone === iso);
+  const pulledOpen = tasks.filter(t => pulledIds.includes(t.id) && t.lastDone !== iso && !(t.snoozeUntil > iso));
+  const counted = doneToday.filter(t => !pulledIds.includes(t.id));
+  let chunks = counted.length;
+  let minutes = counted.reduce((n, t) => n + t.minutes, 0);
+
+  const candidates = tasks.filter(t => t.due && t.due <= iso && t.lastDone !== iso && !pulledIds.includes(t.id) && !(t.snoozeUntil > iso))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.minutes - b.minutes);
+  const suggested = [];
+  candidates.forEach(t => {
+    if(chunks < maxChunks && minutes + t.minutes <= maxMin){ suggested.push(t); chunks++; minutes += t.minutes; }
+  });
+  const open = [...suggested, ...pulledOpen].map(t => ({ t, pulled: pulledIds.includes(t.id) }));
+  const done = doneToday.map(t => ({ t, pulled: pulledIds.includes(t.id), done: true }));
+  return { mode, wh, maxMin, maxChunks, daily, items: [...open, ...done], suggestedCount: suggested.length };
+}
+
+function cleaningBannerText(plan){
+  const h = plan.wh;
+  const hrs = h.toFixed(1).replace(/\.0$/, '');
+  if(plan.mode === 'heavy') return `Heavy work day (${hrs} h scheduled). Keeping cleaning to one small chunk, up to ${plan.maxMin} min.`;
+  if(plan.mode === 'medium') return `Busy work day (${hrs} h scheduled). Up to 2 chunks, about ${plan.maxMin} min.`;
+  return h > 0 ? `Light work day (${hrs} h scheduled). Up to 2 chunks, about ${plan.maxMin} min.` : `No work scheduled. Up to 2 chunks, about ${plan.maxMin} min.`;
+}
+
+function cleaningDueText(t, today){
+  if(!t.due) return '';
+  if(t.due < today){
+    const n = daysBetween(t.due, today);
+    return `<span class="clean-due-over">overdue ${n} day${n === 1 ? '' : 's'}</span>`;
+  }
+  if(t.due === today) return 'due today';
+  return 'due ' + fmtDate(t.due);
+}
+
+function cleanChunkRowHtml(it, today){
+  const t = it.t;
+  const isDone = t.lastDone === today;
+  return `<div class="clean-row">
+    <div class="checkbox ${isDone ? 'checked' : ''}" onclick="toggleCleaningDone('${t.id}')"></div>
+    <div class="body">
+      <div class="title ${isDone ? 'done' : ''}">${escapeHtml(t.name)}${it.pulled ? '<span class="clean-tag">pulled early</span>' : ''}</div>
+      <div class="sub">${t.minutes} min · ${it.pulled ? 'ahead of schedule' : cleaningDueText(t, today)}</div>
+    </div>
+    ${isDone ? '' : `<div class="clean-actions"><button class="clean-link" onclick="cleaningNotToday('${t.id}')">Not today</button></div>`}
+  </div>`;
+}
+
+function cleanDailyRowHtml(t, today){
+  const isDone = t.lastDone === today;
+  return `<div class="clean-row">
+    <div class="checkbox ${isDone ? 'checked' : ''}" onclick="toggleCleaningDone('${t.id}')"></div>
+    <div class="body">
+      <div class="title ${isDone ? 'done' : ''}">${escapeHtml(t.name)}</div>
+      <div class="sub">${t.minutes} min · every day</div>
+    </div>
+  </div>`;
+}
+
+function renderTodayCleaning(){
+  const el = document.getElementById('today-cleaning');
+  if(!el) return;
+  const today = todayISO();
+  const plan = cleaningPlanFor(today);
+  const rows = plan.daily.map(t => cleanDailyRowHtml(t, today)).concat(plan.items.map(it => cleanChunkRowHtml(it, today)));
+  el.innerHTML = rows.length ? rows.join('') : '<div class="empty">Nothing due. Enjoy it.</div>';
+}
+
+// "I have energy"
+let energyOpen = false, energySkip = 0;
+
+function energyCandidates(){
+  const today = todayISO();
+  const plan = cleaningPlanFor(today);
+  const inList = new Set(plan.items.map(i => i.t.id));
+  return cleaningTasks().filter(t => t.on && !t.daily && t.lastDone !== today && !inList.has(t.id) && !(t.snoozeUntil > today))
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.minutes - b.minutes);
+}
+
+function cleanEnergyOpen(){
+  energyOpen = true; energySkip = 0;
+  renderCleaning();
+}
+function cleanEnergyClose(){ energyOpen = false; renderCleaning(); }
+function cleanEnergyAnother(){ energySkip++; renderCleaning(); }
+function cleanEnergyAdd(id){
+  const today = todayISO();
+  const c = data.cleaning;
+  if(c.pulled.date !== today) c.pulled = { date: today, ids: [] };
+  if(!c.pulled.ids.includes(id)) c.pulled.ids.push(id);
+  const t = findCleaning(id);
+  if(t) t.snoozeUntil = '';
+  energyOpen = false;
+  saveData();
+  renderAll();
+}
+
+function renderEnergyPanel(){
+  if(!energyOpen) return '';
+  const today = todayISO();
+  const list = energyCandidates();
+  if(!list.length) return `<div class="clean-energy-card">Nothing else to pull in right now.<div style="margin-top:8px;"><button class="btn" onclick="cleanEnergyClose()">Close</button></div></div>`;
+  const t = list[energySkip % list.length];
+  const when = t.due < today ? `overdue ${daysBetween(t.due, today)} day${daysBetween(t.due, today) === 1 ? '' : 's'}` : (t.due === today ? 'due today' : 'due ' + fmtDate(t.due));
+  return `<div class="clean-energy-card">
+    <div><b>${escapeHtml(t.name)}</b></div>
+    <div class="sub">${t.minutes} min · ${when}. Doing it early just resets its "last done" date.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn primary" onclick="cleanEnergyAdd('${t.id}')">Add to today</button>
+      ${list.length > 1 ? '<button class="btn" onclick="cleanEnergyAnother()">Show another</button>' : ''}
+      <button class="btn" onclick="cleanEnergyClose()">Close</button>
+    </div>
+  </div>`;
+}
+
+function abLetter(t){
+  const ref = weekStartISO('2026-11-02');
+  const n = Math.round(daysBetween(ref, weekStartISO(t.due)) / 7);
+  return (n % 2 === 0) ? 'A' : 'B';
+}
+
+function nearestPreset(days){
+  let best = CLEAN_INTERVALS[0][0];
+  CLEAN_INTERVALS.forEach(p => { if(Math.abs(p[0] - days) < Math.abs(best - days)) best = p[0]; });
+  return best;
+}
+
+function cleaningNudge(t){
+  const s = cleaningSettings();
+  if(!s.nudges || t.nudgeOff || t.daily || (t.doneLog || []).length < 4) return null;
+  const log = t.doneLog;
+  let total = 0;
+  for(let i = 1; i < log.length; i++) total += daysBetween(log[i - 1], log[i]);
+  const avg = total / (log.length - 1);
+  if(avg >= t.interval * 1.75){
+    const p = nearestPreset(avg);
+    if(p !== t.interval) return p;
+  }
+  return null;
+}
+
+function applyCleaningNudge(id, days){
+  const t = findCleaning(id);
+  if(!t) return;
+  t.interval = days; t.daily = days === 1;
+  rescheduleCleaning(t);
+  saveData();
+  renderAll();
+}
+function dismissCleaningNudge(id){
+  const t = findCleaning(id);
+  if(!t) return;
+  t.nudgeOff = true;
+  saveData();
+  renderAll();
+}
+
+function renderCleaning(){
+  const bannerEl = document.getElementById('clean-banner');
+  if(!bannerEl) return;
+  const today = todayISO();
+  const plan = cleaningPlanFor(today);
+  bannerEl.innerHTML = `<div class="clean-banner">${cleaningBannerText(plan)}</div>`;
+
+  const todayRows = plan.daily.map(t => cleanDailyRowHtml(t, today)).concat(plan.items.map(it => cleanChunkRowHtml(it, today)));
+  document.getElementById('clean-today').innerHTML = todayRows.length ? todayRows.join('') : '<div class="empty">Nothing due today. Enjoy it.</div>';
+  document.getElementById('clean-energy-panel').innerHTML = renderEnergyPanel();
+
+  // coming up: next 7 days
+  const inList = new Set(plan.items.map(i => i.t.id));
+  const end = isoAdd(today, 7);
+  const upcoming = cleaningTasks().filter(t => t.on && !t.daily && t.due && t.due > today && t.due <= end && !inList.has(t.id))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  document.getElementById('clean-upcoming').innerHTML = upcoming.length ? upcoming.map(t => `
+    <div class="clean-row">
+      <div class="body">
+        <div class="title">${escapeHtml(t.name)}</div>
+        <div class="sub">${new Date(t.due + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${t.minutes} min</div>
+      </div>
+    </div>`).join('') : '<div class="empty">Nothing else due in the next 7 days.</div>';
+
+  // all tasks, grouped by how often
+  const groups = [
+    ['Every day', t => t.daily],
+    ['Every week', t => !t.daily && t.interval <= 7],
+    ['Every 2–3 weeks (A and B weeks)', t => !t.daily && t.interval > 7 && t.interval <= 21],
+    ['Every month', t => !t.daily && t.interval > 21 && t.interval <= 45],
+    ['Every 2–6 months', t => !t.daily && t.interval > 45 && t.interval <= 200],
+    ['Every year or longer', t => !t.daily && t.interval > 200]
+  ];
+  const all = cleaningTasks();
+  let html = '';
+  groups.forEach((g, gi) => {
+    const list = all.filter(g[1]).sort((a, b) => (a.due || '').localeCompare(b.due || '') || a.name.localeCompare(b.name));
+    if(!list.length) return;
+    const total = list.filter(t => t.on).reduce((n, t) => n + t.minutes, 0);
+    let note = `${total} min per round`;
+    if(gi === 2){
+      const a = list.filter(t => t.on && abLetter(t) === 'A').reduce((n, t) => n + t.minutes, 0);
+      const b = list.filter(t => t.on && abLetter(t) === 'B').reduce((n, t) => n + t.minutes, 0);
+      note = `Week A ${a} min · Week B ${b} min`;
+    }
+    html += `<div class="clean-group-head"><span>${g[0].toUpperCase()}</span><span>${note}</span></div>`;
+    list.forEach(t => {
+      const nudge = cleaningNudge(t);
+      const ab = (gi === 2 && t.on) ? `<span class="clean-tag ab">${abLetter(t)}</span>` : '';
+      html += `<div class="clean-row ${t.on ? '' : 'off'}">
+        <button class="toggle-pill ${t.on ? 'on' : ''}" title="${t.on ? 'Active' : 'Paused'}" onclick="toggleCleaningOn('${t.id}')"></button>
+        <div class="body" style="cursor:pointer;" onclick="editCleaningTask('${t.id}')">
+          <div class="title">${escapeHtml(t.name)}${ab}</div>
+          <div class="sub">${intervalLabel(t.interval)} · ${t.minutes} min · ${t.lastDone ? 'last done ' + fmtDate(t.lastDone) : 'not done yet'}${t.on && t.due ? ' · ' + cleaningDueText(t, today) : ''}</div>
+          ${nudge ? `<div class="clean-nudge" onclick="event.stopPropagation();">You usually do this about every ${nudge} days. <button onclick="applyCleaningNudge('${t.id}', ${nudge})">Change it to ${intervalLabel(nudge).toLowerCase()}</button><button onclick="dismissCleaningNudge('${t.id}')">Keep it</button></div>` : ''}
+        </div>
+      </div>`;
+    });
+  });
+  document.getElementById('clean-all').innerHTML = html || '<div class="empty">No cleaning tasks yet.</div>';
+}
+
+function fillCleaningIntervalSelect(selected){
+  const sel = document.getElementById('cleaning-interval');
+  const known = CLEAN_INTERVALS.some(p => p[0] === selected);
+  sel.innerHTML = CLEAN_INTERVALS.map(p => `<option value="${p[0]}">${p[1]}</option>`).join('') + '<option value="custom">Other (choose days)</option>';
+  sel.value = known ? String(selected) : 'custom';
+  document.getElementById('cleaning-custom-wrap').style.display = known ? 'none' : 'block';
+  document.getElementById('cleaning-custom').value = known ? '' : selected;
+}
+
+function cleaningIntervalChanged(){
+  const sel = document.getElementById('cleaning-interval');
+  document.getElementById('cleaning-custom-wrap').style.display = sel.value === 'custom' ? 'block' : 'none';
+}
+
+function openNewCleaningForm(){
+  document.getElementById('cleaning-editing-id').value = '';
+  document.getElementById('cleaning-name').value = '';
+  fillCleaningIntervalSelect(14);
+  document.getElementById('cleaning-minutes').value = 10;
+  document.getElementById('cleaning-last').value = '';
+  document.getElementById('cleaning-due').value = '';
+  document.getElementById('cleaning-on').checked = true;
+  document.getElementById('cleaning-form-heading').textContent = 'New cleaning task';
+  document.getElementById('cleaning-save-btn').textContent = 'Add task';
+  document.getElementById('cleaning-delete-btn').style.display = 'none';
+  document.getElementById('form-cleaning').classList.add('open');
+}
+
+function editCleaningTask(id){
+  const t = findCleaning(id);
+  if(!t) return;
+  document.getElementById('cleaning-editing-id').value = t.id;
+  document.getElementById('cleaning-name').value = t.name;
+  fillCleaningIntervalSelect(t.interval);
+  document.getElementById('cleaning-minutes').value = t.minutes;
+  document.getElementById('cleaning-last').value = t.lastDone || '';
+  document.getElementById('cleaning-due').value = t.due || '';
+  document.getElementById('cleaning-on').checked = !!t.on;
+  document.getElementById('cleaning-form-heading').textContent = 'Edit cleaning task';
+  document.getElementById('cleaning-save-btn').textContent = 'Save changes';
+  document.getElementById('cleaning-delete-btn').style.display = 'inline-block';
+  document.getElementById('form-cleaning').classList.add('open');
+}
+
+function saveCleaningTask(){
+  const editingId = document.getElementById('cleaning-editing-id').value;
+  const name = document.getElementById('cleaning-name').value.trim();
+  if(!name) return;
+  const sel = document.getElementById('cleaning-interval').value;
+  let interval = sel === 'custom' ? parseInt(document.getElementById('cleaning-custom').value, 10) : parseInt(sel, 10);
+  if(!interval || interval < 1) interval = 7;
+  const minutes = Math.max(1, parseInt(document.getElementById('cleaning-minutes').value, 10) || 10);
+  const last = document.getElementById('cleaning-last').value;
+  const dueIn = document.getElementById('cleaning-due').value;
+  const on = document.getElementById('cleaning-on').checked;
+  let t = editingId ? findCleaning(editingId) : null;
+  const isNew = !t;
+  if(isNew){
+    t = { id: uid(), name, minutes, interval, daily: interval === 1, on, lastDone: last, due: '', snoozeUntil: '', doneLog: [] };
+    data.cleaning.tasks.push(t);
+  }
+  const origDue = isNew ? '' : t.due, origLast = isNew ? '' : t.lastDone, origInterval = isNew ? 0 : t.interval;
+  t.name = name; t.minutes = minutes; t.interval = interval; t.daily = interval === 1; t.on = on; t.lastDone = last;
+  if(last && !t.doneLog.includes(last)){ t.doneLog.push(last); t.doneLog.sort(); t.doneLog = t.doneLog.slice(-8); }
+  if(dueIn && dueIn !== origDue) t.due = dueIn;
+  else if(isNew || last !== origLast || interval !== origInterval || !t.due) rescheduleCleaning(t);
+  delete t.prev;
+  saveData();
+  toggleForm('cleaning');
+  renderAll();
+}
+
+function deleteFromCleaningForm(){
+  const id = document.getElementById('cleaning-editing-id').value;
+  if(id){ data.cleaning.tasks = removeById(data.cleaning.tasks, id); saveData(); }
+  toggleForm('cleaning');
+  renderAll();
+}
+
+// =====================================================================
+// EDIT IN PLACE: the edit form opens right under the item you tapped
+// =====================================================================
+const FORM_HOME = {};
+const inlineEdits = {};   // formId -> { fn, args }
+let renderDepth = 0;
+
+function registerForms(){
+  document.querySelectorAll('.add-form').forEach(f => {
+    if(f.id && !FORM_HOME[f.id]) FORM_HOME[f.id] = { el: f, parent: f.parentNode, next: f.nextSibling };
+  });
+}
+
+function sendFormHome(id){
+  const h = FORM_HOME[id];
+  if(!h) return;
+  if(h.el.parentNode !== h.parent){
+    const next = (h.next && h.next.parentNode === h.parent) ? h.next : null;
+    h.parent.insertBefore(h.el, next);
+  }
+  h.el.classList.remove('inline-edit');
+}
+
+function releaseForm(id){
+  delete inlineEdits[id];
+  sendFormHome(id);
+}
+
+function stashForms(){ Object.keys(FORM_HOME).forEach(sendFormHome); }
+
+const FORM_SCOPES = { 'form-schedule': ['#schedule-upcoming-list', '#schedule-archive-list'] };
+
+function findEditRow(formId, fn, args){
+  const h = FORM_HOME[formId];
+  const view = h.parent.closest('.view');
+  if(!view) return null;
+  const needle = fn + '(' + args.map(a => "'" + a + "'").join(',') + ')';
+  const scopes = FORM_SCOPES[formId] ? FORM_SCOPES[formId].map(s => view.querySelector(s)).filter(Boolean) : [view];
+  for(const scope of scopes){
+    const els = scope.querySelectorAll('[onclick*="' + needle + '"]');
+    for(const el of els){
+      if(el.offsetParent === null || h.el.contains(el)) continue;
+      let t = el;
+      while(t.parentElement && !t.parentElement.id && t.parentElement !== view) t = t.parentElement;
+      if(t.parentElement) return t;
+    }
+  }
+  return null;
+}
+
+function positionInline(formId, doScroll){
+  const info = inlineEdits[formId];
+  const h = FORM_HOME[formId];
+  if(!info || !h) return;
+  const row = findEditRow(formId, info.fn, info.args);
+  if(row){
+    row.insertAdjacentElement('afterend', h.el);
+    h.el.classList.add('inline-edit');
+  } else {
+    sendFormHome(formId);
+  }
+  if(doScroll){
+    try{ h.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }catch(e){}
+  }
+}
+
+function restoreForms(){
+  Object.keys(inlineEdits).forEach(id => {
+    const h = FORM_HOME[id];
+    if(!h || !h.el.classList.contains('open')){ delete inlineEdits[id]; return; }
+    positionInline(id, false);
+  });
+}
+
+function installInlineEditing(){
+  registerForms();
+  // edit functions: tap an item and its form opens under it
+  const EDITORS = {
+    editSchedule: 'form-schedule', editTask: 'form-task', editNote: 'form-note', editHabit: 'form-habit',
+    editJournal: 'form-journal', editMeal: 'form-meal', editShoppingItem: 'form-shopping', editFridgeItem: 'form-fridge',
+    editPet: 'form-pet', editPlant: 'form-plant', editFriend: 'form-friend', editBill: 'form-bill',
+    editPlan: 'form-plan', editCleaningTask: 'form-cleaning'
+  };
+  Object.keys(EDITORS).forEach(fn => {
+    const orig = window[fn];
+    if(typeof orig !== 'function') return;
+    const formId = EDITORS[fn];
+    window[fn] = function(){
+      const args = Array.prototype.slice.call(arguments);
+      const r = orig.apply(this, args);
+      if(FORM_HOME[formId] && FORM_HOME[formId].el.classList.contains('open')){
+        inlineEdits[formId] = { fn, args };
+        positionInline(formId, true);
+      }
+      return r;
+    };
+  });
+  // routine steps take (key, id)
+  const origStep = window.editRoutineItem;
+  window.editRoutineItem = function(key, id){
+    const r = origStep.apply(this, arguments);
+    const formId = 'form-routine-' + key;
+    if(FORM_HOME[formId] && FORM_HOME[formId].el.classList.contains('open')){
+      inlineEdits[formId] = { fn: 'editRoutineItem', args: [key, id] };
+      positionInline(formId, true);
+    }
+    return r;
+  };
+  // "new" forms always open at their normal spot
+  const NEWERS = {
+    openNewScheduleForm: 'form-schedule', openNewTaskForm: 'form-task', openNewNoteForm: 'form-note', openNewHabitForm: 'form-habit',
+    openNewJournalForm: 'form-journal', openNewMealForm: 'form-meal', openNewShoppingForm: 'form-shopping', openNewFridgeForm: 'form-fridge',
+    openNewPetForm: 'form-pet', openNewPlantForm: 'form-plant', openNewFriendForm: 'form-friend', openNewBillForm: 'form-bill',
+    openNewPlanForm: 'form-plan', openNewCleaningForm: 'form-cleaning'
+  };
+  Object.keys(NEWERS).forEach(fn => {
+    const orig = window[fn];
+    if(typeof orig !== 'function') return;
+    const formId = NEWERS[fn];
+    window[fn] = function(){ releaseForm(formId); return orig.apply(this, arguments); };
+  });
+  const origNewStep = window.openNewRoutineForm;
+  window.openNewRoutineForm = function(key){ releaseForm('form-routine-' + key); return origNewStep.apply(this, arguments); };
+
+  // every render keeps open forms out of the way while lists are rebuilt, then puts them back
+  const names = Object.keys(window).filter(k => /^render[A-Z]/.test(k) && typeof window[k] === 'function');
+  names.forEach(fn => {
+    const orig = window[fn];
+    window[fn] = function(){
+      if(renderDepth === 0) stashForms();
+      renderDepth++;
+      try{ return orig.apply(this, arguments); }
+      finally{ renderDepth--; if(renderDepth === 0) restoreForms(); }
+    };
+  });
+}
+
+installInlineEditing();
 
 renderModeButtons();
 
