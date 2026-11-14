@@ -1064,6 +1064,8 @@
     ⚠️ Couldn't load your saved data (connection or permissions issue). To protect what's already saved, nothing you do right now will be saved until this is fixed — try reloading the page. If reloading doesn't help, use ⇧ Restore with a recent backup.
   </div>
 
+  <div class="load-error-banner" id="save-error-banner" style="display:none;cursor:pointer;" onclick="retrySave()"></div>
+
   <div class="signin-screen" id="signin-screen">
     <div class="signin-mark">ML</div>
     <div class="signin-title">My Life</div>
@@ -2012,7 +2014,12 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 // session so a remote copy that still has it doesn't get resurrected.
 let deletedIds = new Set();
 
-function markDeleted(id){ if(id) deletedIds.add(id); }
+let activeTombs = {};
+function markDeleted(id){
+  if(!id) return;
+  deletedIds.add(id);
+  try{ data.tombstones = data.tombstones || {}; data.tombstones[id] = Date.now(); }catch(e){}
+}
 
 function removeById(arr, id){
   markDeleted(id);
@@ -2023,8 +2030,15 @@ function mergeArraysById(remoteArr, localArr){
   remoteArr = remoteArr || [];
   localArr = localArr || [];
   const map = new Map();
-  remoteArr.forEach(item => { if(item && item.id && !deletedIds.has(item.id)) map.set(item.id, item); });
-  localArr.forEach(item => { if(item && item.id && !deletedIds.has(item.id)) map.set(item.id, item); });
+  const dead = item => deletedIds.has(item.id) || (activeTombs[item.id] && activeTombs[item.id] >= (item._u || 0));
+  remoteArr.forEach(item => { if(item && item.id && !dead(item)) map.set(item.id, item); });
+  // Whichever copy was changed most recently wins. A copy that has no change stamp
+  // (an old, untouched item) never beats a stamped one. Ties go to the local copy.
+  localArr.forEach(item => {
+    if(!item || !item.id || dead(item)) return;
+    const r = map.get(item.id);
+    if(!r || (item._u || 0) >= (r._u || 0)) map.set(item.id, item);
+  });
   return Array.from(map.values());
 }
 
@@ -2047,7 +2061,12 @@ function mergeCleaning(remoteC, localC){
 
 function mergeDataForSave(remote, local){
   if(!remote) return local;
-  const merged = { ...local };
+  const tombs = { ...(remote.tombstones || {}) };
+  Object.keys(local.tombstones || {}).forEach(id => { tombs[id] = Math.max(tombs[id] || 0, local.tombstones[id]); });
+  const cutoff = Date.now() - 90 * 86400000;
+  Object.keys(tombs).forEach(id => { if(tombs[id] < cutoff) delete tombs[id]; });
+  activeTombs = tombs;
+  const merged = { ...local, tombstones: tombs };
   ['schedule','tasks','notes','habits','journal','meals','planning','shoppingList','fridge','pets','plants','friends','bills'].forEach(key => {
     merged[key] = mergeArraysById(remote[key], local[key]);
   });
@@ -2133,7 +2152,7 @@ async function loadData(){
       // request throws a real error instead of silently resolving with stale
       // or empty cached data that could then get saved over the real thing.
       const doc = await fbDb.collection('lifeapp').doc(fbUser.uid).get({ source: 'server' });
-      if(doc.exists && doc.data().payload){ data = JSON.parse(doc.data().payload); }
+      if(doc.exists && doc.data().payload){ data = JSON.parse(doc.data().payload); lastRemoteStamp = doc.data().updatedAt || 0; }
     } else {
       const raw = localStorage.getItem(STORAGE_KEY);
       if(raw){ data = JSON.parse(raw); }
@@ -2142,6 +2161,7 @@ async function loadData(){
     console.error('Could not load data', e);
     readFailed = true;
   }
+  stampSnapshot();
   ensureShape();
   dataLoadedSuccessfully = !readFailed;
   if(dataLoadedSuccessfully){ checkRoutineReset(); }
@@ -2152,39 +2172,141 @@ async function loadData(){
   renderAll();
 }
 
+// ---- Change stamps: every item remembers when it was last changed ----
+let snap = null, lastRemoteStamp = 0, saveDirty = false, saveSeq = 0, saveInFlight = false, saveAgain = false, lastRefresh = 0;
+
+function itemSig(it){ const c = { ...it }; delete c._u; return JSON.stringify(c); }
+
+function itemLists(){
+  const out = [];
+  ['schedule','tasks','notes','habits','journal','meals','planning','shoppingList','fridge','pets','plants','friends','bills'].forEach(k => out.push([k, Array.isArray(data[k]) ? data[k] : []]));
+  ['morning','afternoon','night'].forEach(k => { const r = data.routines && data.routines[k]; out.push(['routines.' + k, r && Array.isArray(r.items) ? r.items : []]); });
+  out.push(['cleaning', data.cleaning && Array.isArray(data.cleaning.tasks) ? data.cleaning.tasks : []]);
+  return out;
+}
+
+function stampSnapshot(){
+  snap = {};
+  itemLists().forEach(([k, arr]) => { snap[k] = {}; arr.forEach(it => { if(it && it.id) snap[k][it.id] = itemSig(it); }); });
+}
+
+function stampChanges(force){
+  if(!snap){ stampSnapshot(); return; }
+  const now = Date.now();
+  itemLists().forEach(([k, arr]) => {
+    const prev = snap[k] || {};
+    arr.forEach(it => { if(it && it.id && (force || prev[it.id] !== itemSig(it))) it._u = now; });
+  });
+}
+
+function showSaveBanner(msg){
+  const el = document.getElementById('save-error-banner');
+  if(el){ el.textContent = '⚠️ ' + msg; el.style.display = 'block'; }
+}
+function hideSaveBanner(){
+  const el = document.getElementById('save-error-banner');
+  if(el) el.style.display = 'none';
+}
+function retrySave(){ saveData(); }
+
+function withTimeout(promise, ms){
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
 async function saveData(){
   if(!dataLoadedSuccessfully){
     console.warn('Refusing to save: the initial load did not complete successfully, so saving now could overwrite real data with a blank slate.');
+    showSaveBanner("Your changes aren't being saved because the app couldn't load your data. Reload the page.");
     return;
   }
+  if(saveInFlight){ saveAgain = true; return; }
+  saveInFlight = true;
+  try{
+    do{
+      saveAgain = false;
+      await saveDataOnce();
+    }while(saveAgain);
+  } finally { saveInFlight = false; }
+}
+
+async function saveDataOnce(){
+  stampChanges();
+  saveDirty = true;
+  const mySeq = ++saveSeq;
   try{
     if(HAS_CLAUDE_STORAGE){
       await window.storage.set(STORAGE_KEY, JSON.stringify(data), false);
     } else if(FIREBASE_CONFIGURED && fbUser){
-      // Merge-safe write: pull the current remote state first so a change
-      // made in another tab/device since our last load doesn't get wiped
-      // out by this one writing its own, possibly-stale, full picture.
-      let remote = null;
+      // Pull the current cloud copy first and merge, so another device's newer
+      // changes are kept. If the cloud can't be reached, don't write at all:
+      // writing a possibly out-of-date copy is how finished tasks came back.
+      let remote = null, remoteStamp = 0;
       try{
-        const doc = await fbDb.collection('lifeapp').doc(fbUser.uid).get({ source: 'server' });
-        if(doc.exists && doc.data().payload){ remote = JSON.parse(doc.data().payload); }
+        const doc = await withTimeout(fbDb.collection('lifeapp').doc(fbUser.uid).get({ source: 'server' }), 8000);
+        if(doc.exists && doc.data().payload){ remote = JSON.parse(doc.data().payload); remoteStamp = doc.data().updatedAt || 0; }
       }catch(e){
-        console.warn('Could not fetch remote state before saving; saving local data as-is.', e);
+        console.warn('Could not reach the cloud before saving.', e);
+        showSaveBanner("Can't reach the cloud, so your latest change isn't saved yet. It will retry on its own; tap here to try now.");
+        return;
       }
-      if(remote){
-        data = mergeDataForSave(remote, data);
+      if(remote){ data = mergeDataForSave(remote, data); }
+      const stamp = Math.max(Date.now(), remoteStamp + 1);
+      const write = fbDb.collection('lifeapp').doc(fbUser.uid).set({ payload: JSON.stringify(data), updatedAt: stamp });
+      lastRemoteStamp = stamp;
+      write.then(() => {
+        if(mySeq === saveSeq){ saveDirty = false; hideSaveBanner(); if(typeof driveQueueSync === 'function') driveQueueSync(); }
+      }).catch(e => console.error('Cloud write failed', e));
+      try{
+        await withTimeout(write, 10000);
+      }catch(e){
+        stampSnapshot();
+        showSaveBanner("Your latest change hasn't reached the cloud yet. Keep this page open; it will finish when your connection is back. Tap here to retry.");
+        renderAll();
+        return;
       }
-      await fbDb.collection('lifeapp').doc(fbUser.uid).set({ payload: JSON.stringify(data), updatedAt: Date.now() });
+      stampSnapshot();
       renderAll();
+      return;
     } else {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
   }catch(e){
     console.error('Could not save', e);
+    showSaveBanner("Couldn't save your last change. Tap here to try again.");
     return;
   }
+  stampSnapshot();
+  saveDirty = false;
+  hideSaveBanner();
   if(typeof driveQueueSync === 'function') driveQueueSync();
 }
+
+// Pick up changes made on another device whenever you come back to the app.
+async function refreshFromCloud(){
+  if(!(FIREBASE_CONFIGURED && fbUser) || !dataLoadedSuccessfully || saveInFlight) return;
+  if(Date.now() - lastRefresh < 15000) return;
+  lastRefresh = Date.now();
+  if(saveDirty){ saveData(); return; }
+  try{
+    const doc = await withTimeout(fbDb.collection('lifeapp').doc(fbUser.uid).get({ source: 'server' }), 8000);
+    if(!doc.exists || !doc.data().payload) return;
+    const stamp = doc.data().updatedAt || 0;
+    if(stamp <= lastRemoteStamp || saveInFlight) return;
+    const remote = JSON.parse(doc.data().payload);
+    stampChanges();
+    data = mergeDataForSave(remote, data);
+    ensureShape();
+    stampSnapshot();
+    lastRemoteStamp = stamp;
+    renderAll();
+  }catch(e){ console.warn('Refresh skipped', e); }
+}
+
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') refreshFromCloud(); });
+window.addEventListener('focus', refreshFromCloud);
+window.addEventListener('online', () => { if(saveDirty) saveData(); else refreshFromCloud(); });
+setInterval(() => { if(saveDirty && !saveInFlight && dataLoadedSuccessfully) saveData(); }, 30000);
+window.addEventListener('beforeunload', e => { if(saveDirty){ e.preventDefault(); e.returnValue = ''; } });
 
 function exportBackup(){
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -2276,7 +2398,10 @@ function importBackup(fileInput){
       const parsed = JSON.parse(e.target.result);
       if(!confirm('Restore this backup? It will replace everything currently in the app.')) { fileInput.value=''; return; }
       data = parsed;
+      data.tombstones = {};
+      deletedIds = new Set();
       ensureShape();
+      stampChanges(true);
       dataLoadedSuccessfully = true;
       document.getElementById('load-error-banner').style.display = 'none';
       saveData();
