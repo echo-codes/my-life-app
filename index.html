@@ -624,6 +624,13 @@
   }
 
   .email-link{ color:var(--slate); font-size:12.5px; text-decoration:underline; }
+  .email-links{ display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .email-links-editor{ display:flex; flex-direction:column; gap:8px; }
+  .email-links-editor .field-label{ margin-bottom:0; }
+  .email-link-row{ display:flex; align-items:center; gap:8px; }
+  .add-form .email-link-row .el-label{ flex:0 0 34%; min-width:0; }
+  .add-form .email-link-row .el-url{ flex:1; min-width:0; }
+  .email-link-row .x{ cursor:pointer; color:var(--ink-dim); padding:0 4px; flex-shrink:0; }
 
   ::selection{ background:var(--amber); color:var(--bg); }
 
@@ -1201,7 +1208,11 @@
       <input type="text" id="sched-employer" placeholder="Employer">
       <input type="text" id="sched-venue" placeholder="Venue / location (optional)">
       <input type="text" inputmode="decimal" id="sched-rate" placeholder="Rate $/hr (optional)">
-      <input type="url" id="sched-email-link" placeholder="Email link (optional)">
+      <div class="email-links-editor">
+        <div class="field-label">Emails (optional)</div>
+        <div id="sched-email-rows" class="email-links-editor"></div>
+        <div><button class="btn" type="button" onclick="addEmailLinkRow()">+ Add email</button></div>
+      </div>
       <textarea id="sched-notes" placeholder="Notes (optional)"></textarea>
       <div class="form-row" id="sched-repeat-row">
         <select id="sched-repeat" onchange="updateRepeatUI()">
@@ -2354,7 +2365,8 @@ function importScheduleEvents(fileInput){
           employer: ev.employer || '',
           venue: ev.venue || '',
           notes: ev.notes || '',
-          emailLink: ev.emailLink || '',
+          emailLinks: normalizeEmailLinks(ev),
+          emailLink: (normalizeEmailLinks(ev)[0] || {}).url || '',
           type: ev.type || 'personal'
         });
         existingKeys.add(key);
@@ -2572,7 +2584,7 @@ function renderWeek(){
     return `<div class="week-day ${iso===today?'is-today':''}">
       <div class="wd-label">${d.toLocaleDateString(undefined,{weekday:'short'})}<span class="num">${d.getDate()}</span></div>
       <div class="wd-items">
-        ${items.length ? items.map(s => `<div class="week-item type-${s.type || 'call'}" onclick="editSchedule('${s.id}')"><span class="wi-time mono">${timeRange(s)}</span>${escapeHtml(evTitle(s))}${s.venue ? ' — ' + escapeHtml(s.venue) : ''}${(s.employer || s.client) ? ' (for ' + escapeHtml((s.employer || s.client)) + ')' : ''}${safeUrl(s.emailLink) ? ' <a class="email-link" href="' + safeUrl(s.emailLink) + '" target="_blank" rel="noopener" onclick="event.stopPropagation();">✉</a>' : ''}</div>`).join('') : '<div class="week-empty">Nothing scheduled</div>'}
+        ${items.length ? items.map(s => `<div class="week-item type-${s.type || 'call'}" onclick="editSchedule('${s.id}')"><span class="wi-time mono">${timeRange(s)}</span>${escapeHtml(evTitle(s))}${s.venue ? ' — ' + escapeHtml(s.venue) : ''}${(s.employer || s.client) ? ' (for ' + escapeHtml((s.employer || s.client)) + ')' : ''}${weekEmailLinksHtml(s)}</div>`).join('') : '<div class="week-empty">Nothing scheduled</div>'}
       </div>
     </div>`;
   }).join('');
@@ -2702,7 +2714,7 @@ function resetScheduleForm(){
   document.getElementById('sched-employer').value = '';
   document.getElementById('sched-venue').value = '';
   document.getElementById('sched-rate').value = '';
-  document.getElementById('sched-email-link').value = '';
+  setEmailDraft([]);
   document.getElementById('sched-notes').value = '';
   document.getElementById('sched-repeat').value = 'none';
   document.getElementById('sched-repeat-until').value = '';
@@ -2727,7 +2739,7 @@ function editSchedule(id){
   document.getElementById('sched-employer').value = s.employer || s.client || '';
   document.getElementById('sched-venue').value = s.venue || '';
   document.getElementById('sched-rate').value = s.rate || '';
-  document.getElementById('sched-email-link').value = s.emailLink || '';
+  setEmailDraft(getEmailLinks(s));
   document.getElementById('sched-notes').value = s.notes || '';
   document.getElementById('sched-repeat').value = 'none';
   document.getElementById('sched-repeat-until').value = '';
@@ -2749,7 +2761,7 @@ function duplicateSchedule(){
   const employer = document.getElementById('sched-employer').value;
   const venue = document.getElementById('sched-venue').value;
   const rate = document.getElementById('sched-rate').value;
-  const emailLink = document.getElementById('sched-email-link').value;
+  const emailDraftCopy = schedEmailDraft.map(l => ({ label: l.label, url: l.url }));
   const notes = document.getElementById('sched-notes').value;
   resetScheduleForm();
   document.getElementById('sched-type').value = type;
@@ -2760,7 +2772,7 @@ function duplicateSchedule(){
   document.getElementById('sched-employer').value = employer;
   document.getElementById('sched-venue').value = venue;
   document.getElementById('sched-rate').value = rate;
-  document.getElementById('sched-email-link').value = emailLink;
+  setEmailDraft(emailDraftCopy);
   document.getElementById('sched-notes').value = notes;
   document.getElementById('schedule-form-heading').textContent = 'New entry (duplicate)';
   document.getElementById('sched-date').focus();
@@ -2795,7 +2807,8 @@ function saveSchedule(){
   const employer = document.getElementById('sched-employer').value.trim();
   const venue = document.getElementById('sched-venue').value.trim();
   const rate = document.getElementById('sched-rate').value.trim();
-  const emailLink = document.getElementById('sched-email-link').value.trim();
+  const emailLinks = collectEmailLinks();
+  const emailLink = emailLinks.length ? emailLinks[0].url : '';
   const notes = document.getElementById('sched-notes').value.trim();
   const repeat = document.getElementById('sched-repeat').value;
   const repeatUntil = document.getElementById('sched-repeat-until').value;
@@ -2803,7 +2816,7 @@ function saveSchedule(){
   if(type === 'call' && !employer){ return; }
   if(editingId){
     const item = data.schedule.find(s => s.id === editingId);
-    if(item){ Object.assign(item, { date, type, time, endTime, title, employer, venue, notes, emailLink });
+    if(item){ Object.assign(item, { date, type, time, endTime, title, employer, venue, notes, emailLinks, emailLink });
       if(rate) item.rate = rate; else delete item.rate; }
   } else if(repeat !== 'none' && repeatUntil){
     const seriesId = uid();
@@ -2811,12 +2824,12 @@ function saveSchedule(){
     const until = new Date(repeatUntil + 'T00:00:00');
     let count = 0;
     while(d <= until && count < 52){
-      data.schedule.push({ id: uid(), seriesId, date: isoOf(d), time, endTime, title, employer, venue, notes, type, emailLink, ...(rate ? { rate } : {}) });
+      data.schedule.push({ id: uid(), seriesId, date: isoOf(d), time, endTime, title, employer, venue, notes, type, emailLinks: emailLinks.map(l => ({ ...l })), emailLink, ...(rate ? { rate } : {}) });
       d = addRepeatInterval(d, repeat);
       count++;
     }
   } else {
-    data.schedule.push({ id: uid(), date, time, endTime, title, employer, venue, notes, type, emailLink, ...(rate ? { rate } : {}) });
+    data.schedule.push({ id: uid(), date, time, endTime, title, employer, venue, notes, type, emailLinks, emailLink, ...(rate ? { rate } : {}) });
   }
   data.schedule.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
   saveData();
@@ -4320,9 +4333,72 @@ function safeUrl(u){
   return u.replace(/"/g,'%22').replace(/'/g,'%27').replace(/</g,'%3C').replace(/>/g,'%3E');
 }
 
+// ---- Email links on events ----
+// Events keep a list: emailLinks = [{ label, url }]. Older events only have a
+// single emailLink string; that is read as one unnamed link. emailLink is
+// still written (as the first link) so older copies of the app keep working.
+function normalizeEmailLinks(ev){
+  ev = ev || {};
+  let list = [];
+  if(Array.isArray(ev.emailLinks)){
+    list = ev.emailLinks.map(l => (typeof l === 'string') ? { label: '', url: l } : { label: (l && l.label) || '', url: (l && l.url) || '' });
+  }
+  list = list.map(l => ({ label: String(l.label).trim(), url: String(l.url).trim() })).filter(l => l.url);
+  if(!list.length && ev.emailLink && String(ev.emailLink).trim()){
+    list = [{ label: '', url: String(ev.emailLink).trim() }];
+  }
+  return list;
+}
+function getEmailLinks(s){ return normalizeEmailLinks(s); }
+
+function fixLinkScheme(u){
+  u = (u || '').trim();
+  // A pasted link that lost its https:// (e.g. mail.google.com/...) still works.
+  if(u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[^\s\/]+\.[^\s\/]+/.test(u)) u = 'https://' + u;
+  return u;
+}
+
+let schedEmailDraft = [];
+function setEmailDraft(list){
+  schedEmailDraft = (list || []).map(l => ({ label: l.label || '', url: l.url || '' }));
+  renderEmailLinkRows();
+}
+function renderEmailLinkRows(){
+  const el = document.getElementById('sched-email-rows');
+  if(!el) return;
+  el.innerHTML = schedEmailDraft.map((l, idx) => `
+    <div class="email-link-row">
+      <input type="text" class="el-label" value="${escapeAttr(l.label)}" placeholder="Name (e.g. Load-in info)" oninput="setEmailDraftField(${idx}, 'label', this.value)">
+      <input type="url" class="el-url" value="${escapeAttr(l.url)}" placeholder="Paste email link" oninput="setEmailDraftField(${idx}, 'url', this.value)">
+      <span class="x" title="Remove this email" onclick="removeEmailLinkRow(${idx})">✕</span>
+    </div>`).join('');
+}
+function setEmailDraftField(idx, field, v){ if(schedEmailDraft[idx]) schedEmailDraft[idx][field] = v; }
+function removeEmailLinkRow(idx){ schedEmailDraft.splice(idx, 1); renderEmailLinkRows(); }
+function addEmailLinkRow(){
+  schedEmailDraft.push({ label: '', url: '' });
+  renderEmailLinkRows();
+  const rows = document.querySelectorAll('#sched-email-rows .el-label');
+  if(rows.length) rows[rows.length - 1].focus();
+}
+function collectEmailLinks(){
+  return schedEmailDraft
+    .map(l => ({ label: (l.label || '').trim(), url: fixLinkScheme(l.url) }))
+    .filter(l => l.url);
+}
+
+function emailLinkName(l, idx, total){
+  if(l.label) return l.label;
+  return total > 1 ? 'Email ' + (idx + 1) : 'Email';
+}
 function emailLinkHtml(s){
-  const u = safeUrl(s.emailLink);
-  return u ? `<div class="sub"><a class="email-link" href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation();">✉ Email</a></div>` : '';
+  const links = getEmailLinks(s).map(l => ({ ...l, safe: safeUrl(l.url) })).filter(l => l.safe);
+  if(!links.length) return '';
+  return `<div class="sub email-links">${links.map((l, i) => `<a class="email-link" href="${l.safe}" target="_blank" rel="noopener" onclick="event.stopPropagation();">✉ ${escapeHtml(emailLinkName(l, i, links.length))}</a>`).join('')}</div>`;
+}
+function weekEmailLinksHtml(s){
+  const links = getEmailLinks(s).map(l => ({ ...l, safe: safeUrl(l.url) })).filter(l => l.safe);
+  return links.map((l, i) => ` <a class="email-link" href="${l.safe}" target="_blank" rel="noopener" title="${escapeAttr(emailLinkName(l, i, links.length))}" onclick="event.stopPropagation();">✉${l.label ? ' ' + escapeHtml(l.label) : ''}</a>`).join('');
 }
 
 function escapeHtml(str){
