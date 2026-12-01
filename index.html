@@ -582,6 +582,18 @@
     line-height:1.5;
   }
 
+  .drive-sync-banner{
+    margin:14px 20px 0;
+    padding:12px 14px;
+    background:rgba(224,160,64,0.15);
+    border:1px solid #E0A040;
+    border-radius:6px;
+    color:var(--ink);
+    font-size:12.5px;
+    line-height:1.5;
+    cursor:pointer;
+  }
+
   .signin-screen{
     display:none;
     flex-direction:column;
@@ -1073,6 +1085,8 @@
   </div>
 
   <div class="load-error-banner" id="save-error-banner" style="display:none;cursor:pointer;" onclick="retrySave()"></div>
+
+  <div class="drive-sync-banner" id="drive-sync-banner" style="display:none;" onclick="driveButtonClick()"></div>
 
   <div class="signin-screen" id="signin-screen">
     <div class="signin-mark">ML</div>
@@ -2182,6 +2196,7 @@ async function loadData(){
   document.getElementById('loading').style.display = 'none';
   document.getElementById('load-error-banner').style.display = readFailed ? 'block' : 'none';
   renderAll();
+  if(typeof renderDriveStatus === 'function') renderDriveStatus();
 }
 
 // ---- Change stamps: every item remembers when it was last changed ----
@@ -2311,6 +2326,7 @@ async function refreshFromCloud(){
     stampSnapshot();
     lastRemoteStamp = stamp;
     renderAll();
+    if(typeof driveQueueSync === 'function') driveQueueSync();
   }catch(e){ console.warn('Refresh skipped', e); }
 }
 
@@ -5189,30 +5205,87 @@ installInlineEditing();
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_FILE_NAME = 'life-app-sync.json';
 let driveToken = '', driveTokenExp = 0, driveTimer = null, driveBusy = false, driveError = '';
+// Dec 1 build: the Drive token only lasts about an hour and lives in memory, so
+// saves used to stop reaching Drive quietly. Now the app remembers what it last
+// sent (lifeapp_drive_hash), shows a banner when Drive is behind, and reconnects
+// on your next tap when it is. Google only lets a sign-in window open from a
+// tap, so that is the earliest moment it can renew.
+let driveConnecting = false, driveAutoBackoffUntil = 0, driveAgain = false;
+const DRIVE_STALE_MS = 24 * 60 * 60 * 1000;      // warn when Drive is older than a day
+const DRIVE_AUTO_BACKOFF_MS = 30 * 60 * 1000;    // wait this long after a failed auto-reconnect
 
 function driveGet(k){ try{ return localStorage.getItem('lifeapp_drive_' + k) || ''; }catch(e){ return ''; } }
 function driveSet(k, v){ try{ if(v) localStorage.setItem('lifeapp_drive_' + k, v); else localStorage.removeItem('lifeapp_drive_' + k); }catch(e){} }
 function driveTokenOk(){ return !!driveToken && Date.now() < driveTokenExp; }
 
+// Fingerprint of exactly what goes to Drive (not syncedAt), to tell whether Drive is behind.
+function driveHash(str){
+  let h = 2166136261 >>> 0;
+  for(let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36) + ':' + str.length;
+}
+function driveContentHash(){
+  try{ return driveHash(JSON.stringify([data.schedule || [], data.bills || [], data.tasks || []])); }catch(e){ return ''; }
+}
+function drivePending(){
+  if(!dataLoadedSuccessfully || !driveGet('connected')) return false;
+  const h = driveContentHash();
+  return !!h && h !== driveGet('hash');
+}
+function driveStale(){
+  if(!driveGet('connected')) return false;
+  const last = Number(driveGet('last')) || 0;
+  return !last || Date.now() - last > DRIVE_STALE_MS;
+}
+function driveBehind(){ return dataLoadedSuccessfully && !!driveGet('connected') && (drivePending() || driveStale()); }
+
+function driveLastText(){
+  const last = driveGet('last');
+  return last ? new Date(Number(last)).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+}
+
+function renderDriveBanner(){
+  const b = document.getElementById('drive-sync-banner');
+  if(!b) return;
+  const signedIn = !(typeof FIREBASE_CONFIGURED !== 'undefined' && FIREBASE_CONFIGURED) || !!fbUser;
+  const busyOk = driveTokenOk() && !driveError;
+  if(!signedIn || !dataLoadedSuccessfully || !driveGet('connected') || busyOk || driveConnecting || (!driveError && !driveBehind())){
+    b.style.display = 'none';
+    return;
+  }
+  const lastTxt = driveLastText();
+  let msg;
+  if(driveError) msg = '☁ Drive sync failed, so your calendar may be out of date. Tap here to try again.';
+  else if(drivePending()) msg = "☁ Your latest changes haven't reached Drive yet, so your calendar can't see them" + (lastTxt ? ' (last synced ' + lastTxt + ')' : '') + '. Tap here to sync.';
+  else msg = "☁ Drive hasn't synced " + (lastTxt ? 'since ' + lastTxt : 'yet') + '. Tap here to sync.';
+  b.textContent = msg;
+  b.style.display = 'block';
+}
+
 function renderDriveStatus(){
+  renderDriveBanner();
   const el = document.getElementById('drive-status'), btn = document.getElementById('drive-btn');
   if(!el || !btn) return;
-  const last = driveGet('last');
-  const lastTxt = last ? 'Last synced ' + new Date(Number(last)).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+  const lastTxt = driveLastText() ? 'Last synced ' + driveLastText() : '';
   if(driveError){ el.textContent = driveError; btn.textContent = '☁ Reconnect'; return; }
   if(!driveGet('connected')){ el.textContent = ''; btn.textContent = '☁ Connect to Drive'; return; }
-  if(!driveTokenOk()){ el.textContent = (lastTxt ? lastTxt + '. ' : '') + 'Tap Reconnect to sync.'; btn.textContent = '☁ Reconnect'; return; }
+  if(!driveTokenOk()){ el.textContent = (lastTxt ? lastTxt + '. ' : '') + (drivePending() ? 'Changes waiting. ' : '') + 'Tap Reconnect to sync.'; btn.textContent = '☁ Reconnect'; return; }
   el.textContent = lastTxt || 'Connected. Waiting for first sync.';
   btn.textContent = '☁ Sync now';
 }
 
 function driveButtonClick(){
   if(driveTokenOk()){ driveSyncNow(true); return; }
-  connectDrive();
+  connectDrive(false);
 }
 
-async function connectDrive(){
-  if(!fbAuth || !fbUser){ alert('Drive sync needs you to be signed in with Google on the live app.'); return; }
+// auto = true when the app reconnects by itself on a tap (no alerts then).
+// Nothing may be awaited before reauthenticateWithPopup, or the browser
+// stops treating it as part of the tap and blocks the window.
+async function connectDrive(auto){
+  if(!fbAuth || !fbUser){ if(!auto) alert('Drive sync needs you to be signed in with Google on the live app.'); return; }
+  if(driveConnecting) return;
+  driveConnecting = true;
   try{
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.addScope(DRIVE_SCOPE);
@@ -5222,21 +5295,41 @@ async function connectDrive(){
     if(!tok) throw new Error('Google did not return Drive access.');
     driveToken = tok; driveTokenExp = Date.now() + 55 * 60 * 1000;
     driveError = '';
+    driveAutoBackoffUntil = 0;
     driveSet('connected', '1');
+    driveConnecting = false;
     await driveSyncNow(true);
   }catch(e){
     console.error('Drive connect failed', e);
-    if(e && e.code === 'auth/popup-closed-by-user') return;
+    driveConnecting = false;
+    const closed = e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request');
+    // Closing the window means "not now": no more automatic tries until the app is reopened.
+    driveAutoBackoffUntil = closed ? Infinity : Date.now() + DRIVE_AUTO_BACKOFF_MS;
+    if(auto || closed){ renderDriveStatus(); return; }
     driveError = 'Drive connect failed. Tap to try again.';
     renderDriveStatus();
     alert('Could not connect to Drive: ' + (e && e.message ? e.message : e));
+  }finally{
+    driveConnecting = false;
   }
 }
 
+// Runs after every tap's own handler. If Drive has fallen behind and the
+// hour-long access has run out, use this tap to renew it.
+function driveAutoReconnect(){
+  if(typeof FIREBASE_CONFIGURED === 'undefined' || !FIREBASE_CONFIGURED || !fbAuth || !fbUser || !dataLoadedSuccessfully) return;
+  if(driveConnecting || driveTokenOk() || !driveGet('connected')) return;
+  if(Date.now() < driveAutoBackoffUntil) return;
+  if(!driveBehind()) return;
+  connectDrive(true);
+}
+document.addEventListener('click', driveAutoReconnect);
+
 function driveQueueSync(){
-  if(!driveTokenOk()) return;
+  renderDriveStatus();
+  if(!driveTokenOk()) return;   // stays pending: banner shows, next tap reconnects
   clearTimeout(driveTimer);
-  driveTimer = setTimeout(() => driveSyncNow(false), 4000);
+  driveTimer = setTimeout(() => { driveTimer = null; driveSyncNow(false); }, 4000);
 }
 
 function driveSyncPayload(){
@@ -5270,11 +5363,15 @@ async function driveFindFileId(){
 }
 
 async function driveSyncNow(manual){
-  if(driveBusy || !driveTokenOk() || !dataLoadedSuccessfully) return;
+  if(!driveTokenOk() || !dataLoadedSuccessfully) return;
+  if(driveBusy){ driveAgain = true; return; }
   driveBusy = true;
+  driveAgain = false;
+  let ok = false;
   const btn = document.getElementById('drive-btn');
   if(manual && btn) btn.textContent = '☁ Syncing…';
   try{
+    const sentHash = driveContentHash();
     const body = JSON.stringify(driveSyncPayload());
     let id = await driveFindFileId();
     if(id){
@@ -5293,14 +5390,28 @@ async function driveSyncNow(manual){
       driveSet('fileId', j.id);
     }
     driveSet('last', String(Date.now()));
+    driveSet('hash', sentHash);
     driveError = '';
+    ok = true;
   }catch(e){
     console.error('Drive sync failed', e);
     driveError = e.message === 'expired' ? '' : 'Drive sync failed. Tap to retry.';
   }
   driveBusy = false;
   renderDriveStatus();
+  // Something changed while this was sending: send again.
+  if(ok && (driveAgain || drivePending())) driveQueueSync();
+  driveAgain = false;
 }
+
+// Keep the banner current while the app stays open (access runs out after
+// an hour), and catch up as soon as you come back to the app.
+function driveCheck(){
+  renderDriveStatus();
+  if(driveTokenOk() && !driveBusy && !driveTimer && driveBehind()) driveQueueSync();
+}
+setInterval(driveCheck, 60000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') driveCheck(); });
 
 renderDriveStatus();
 
