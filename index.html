@@ -4208,7 +4208,10 @@ function renderAll(){
   document.getElementById('today-weekday').textContent = now.toLocaleDateString(undefined,{weekday:'long'});
 
   // Today's schedule
-  const todaySched = data.schedule.filter(s => s.date === today);
+  // Time order across work and personal events; events with no time go first,
+  // as in the Day view. Same-time events keep their saved order.
+  const todaySched = data.schedule.filter(s => s.date === today)
+    .sort((a,b) => (a.time ? minutesOf(a.time) : -1) - (b.time ? minutesOf(b.time) : -1));
   const tsEl = document.getElementById('today-schedule');
   tsEl.innerHTML = todaySched.length ? todaySched.map(s => `
     <div class="event-block type-${s.type || 'call'}" onclick="switchView('schedule'); editSchedule('${s.id}')"><div class="row">
