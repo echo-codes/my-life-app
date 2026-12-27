@@ -1075,8 +1075,8 @@
   .check-item .t.done{ text-decoration:line-through; color:var(--ink-dim); }
 
   /* ---- Dec 27: Today shortcuts, reschedule, project cards, journal good thing ---- */
-  .today-quick{ display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
-  .today-quick .btn{ display:inline-flex; align-items:center; gap:6px; }
+  .today-quick{ display:flex; gap:6px; flex-wrap:nowrap; margin:4px 0 14px; }
+  .today-quick .btn{ flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:8px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .resched-panel{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:8px; padding:8px 10px; border:1px dashed var(--amber); border-radius:10px; font-size:12.5px; }
   .resched-panel .lbl{ color:var(--ink-dim); }
   .resched-panel input[type="date"]{ background:var(--bg); border:1px solid var(--rule); color:var(--ink); border-radius:10px; padding:4px 6px; font-family:inherit; font-size:12.5px; }
@@ -1149,7 +1149,7 @@
     </div>
 
     <div class="today-quick">
-      <button class="btn" onclick="openShopping('grocery')">🛒 <span id="today-shop-label">Shopping list</span></button>
+      <button class="btn" onclick="openShopping('grocery')">🛒 <span id="today-shop-label">Shopping</span></button>
       <button class="btn" onclick="openStepLink('notes')">📝 Notes</button>
       <button class="btn" onclick="openStepLink('routines')">🔁 <span id="today-routines-label">Routines</span></button>
     </div>
@@ -3450,7 +3450,7 @@ function renderTodayShopLabel(){
   const el = document.getElementById('today-shop-label');
   if(!el) return;
   const n = data.shoppingList.filter(i => !i.done && shopListOf(i) === 'grocery').length;
-  el.textContent = n ? 'Shopping list · ' + n : 'Shopping list';
+  el.textContent = 'Shopping';   // one-line button row (Dec 27): no count
 }
 
 function openNewShoppingForm(){
@@ -4468,7 +4468,7 @@ function renderTodayRoutinesLabel(){
     const items = routineActiveItems(key, rday);
     total += items.length; done += items.filter(i => i.done).length;
   });
-  el.textContent = total ? `Routines · ${done}/${total}` : 'Routines';
+  el.textContent = 'Routines';   // one-line button row (Dec 27): no count
 }
 
 function renderTodayRoutines(){
