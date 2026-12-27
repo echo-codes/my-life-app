@@ -1074,6 +1074,39 @@
   .check-item .checkbox{ flex-shrink:0; margin-top:1px; }
   .check-item .t.done{ text-decoration:line-through; color:var(--ink-dim); }
 
+  /* ---- Dec 27: Today shortcuts, reschedule, project cards, journal good thing ---- */
+  .today-quick{ display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
+  .today-quick .btn{ display:inline-flex; align-items:center; gap:6px; }
+  .resched-panel{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:8px; padding:8px 10px; border:1px dashed var(--amber); border-radius:10px; font-size:12.5px; }
+  .resched-panel .lbl{ color:var(--ink-dim); }
+  .resched-panel input[type="date"]{ background:var(--bg); border:1px solid var(--rule); color:var(--ink); border-radius:10px; padding:4px 6px; font-family:inherit; font-size:12.5px; }
+  .resched-panel .clean-link{ color:var(--amber); }
+  .plan-due{ font-size:12px; color:var(--ink-dim); margin-top:2px; }
+  .plan-due.overdue{ color:var(--danger); }
+  .plan-step-of{ font-size:12px; color:var(--ink-dim); margin-top:2px; }
+  .plan-steps-done{ font-size:12.5px; color:var(--ink-dim); }
+  .plan-steps-done .ps{ padding:2px 0; }
+  .plan-steps-done .ps .t{ text-decoration:line-through; }
+  .je-good{ font-size:14px; margin:2px 0 6px; }
+  .je-good .k{ color:var(--amber); font-weight:600; }
+
+  /* ---- Dec 27 part 2: stats, weekly goals, work-day routines ---- */
+  .habit-goal-sub{ font-size:12px; color:var(--ink-dim); margin-top:2px; }
+  .habit-goal-sub.met{ color:var(--amber); }
+  .stats-card{ padding:12px 0 14px; border-bottom:1px dashed var(--rule); }
+  .stats-card:last-child{ border-bottom:none; }
+  .stats-name{ font-size:15px; font-weight:600; display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .stats-name .goal{ font-size:11.5px; font-weight:400; color:var(--ink-dim); }
+  .stats-grid{ display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; margin:8px 0; font-size:13px; }
+  .stats-grid .k{ color:var(--ink-dim); font-size:11.5px; }
+  .stats-grid .v{ font-weight:600; }
+  .stats-grid .v.bad{ color:var(--danger); }
+  .stats-strip{ display:flex; gap:2px; flex-wrap:nowrap; }
+  .stats-strip .sq{ flex:1; height:10px; border-radius:2px; background:var(--rule); }
+  .stats-strip .sq.on{ background:var(--slate); }
+  .stats-strip .sq.today{ outline:1.5px solid var(--amber); }
+  .stats-strip-legend{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--ink-dim); margin-top:3px; }
+
   /* ---- Routine step links ---- */
   .step-link{ font-size:12px; color:var(--amber); text-decoration:underline; cursor:pointer; white-space:nowrap; margin-left:8px; }
 </style>
@@ -1115,6 +1148,10 @@
       <div class="weekday" id="today-weekday"></div>
     </div>
 
+    <div class="today-quick">
+      <button class="btn" onclick="openShopping('grocery')">🛒 <span id="today-shop-label">Shopping list</span></button>
+    </div>
+
     <div class="section">
       <div class="section-label"><span>Call times today</span></div>
       <div id="today-schedule"></div>
@@ -1125,6 +1162,11 @@
       <div id="today-tasks"></div>
     </div>
 
+    <div class="section" id="today-plan-section" style="display:none;">
+      <div class="section-label"><span>Project next steps</span><span class="section-link" onclick="openStepLink('planning')">Open ›</span></div>
+      <div id="today-plan-steps"></div>
+    </div>
+
     <div class="section">
       <div class="section-label"><span>Cleaning today</span><span class="section-link" onclick="openStepLink('cleaning')">Open ›</span></div>
       <div id="today-cleaning"></div>
@@ -1133,11 +1175,6 @@
     <div class="section">
       <div class="section-label"><span>Habits today</span></div>
       <div id="today-habits"></div>
-    </div>
-
-    <div class="section">
-      <div class="section-label"><span>Meals planned</span></div>
-      <div id="today-meals"></div>
     </div>
 
     <div class="section">
@@ -1371,17 +1408,43 @@
   <!-- HABITS -->
   <div class="view" id="view-habits">
     <div class="view-title">Habits</div>
+    <div class="section-label" style="margin-top:-6px;"><span></span><span class="section-link" onclick="switchView('stats')">See stats ›</span></div>
     <div class="fab" onclick="openNewHabitForm()"><span class="plus">+</span> Add habit</div>
     <div class="add-form" id="form-habit">
       <div class="form-heading" id="habit-form-heading">New habit</div>
       <input type="hidden" id="habit-editing-id" value="">
       <input type="text" id="habit-name" placeholder="A habit worth keeping">
+      <div>
+        <div class="field-label">Goal</div>
+        <select id="habit-goal">
+          <option value="">Every day</option>
+          <option value="6">6 times a week</option>
+          <option value="5">5 times a week</option>
+          <option value="4">4 times a week</option>
+          <option value="3">3 times a week</option>
+          <option value="2">2 times a week</option>
+          <option value="1">Once a week</option>
+        </select>
+      </div>
       <div class="form-actions">
         <button class="btn" onclick="toggleForm('habit')">Cancel</button>
         <button class="btn primary" id="habit-save-btn" onclick="saveHabit()">Add habit</button>
       </div>
     </div>
     <div id="habits-list"></div>
+  </div>
+
+  <!-- STATS -->
+  <div class="view" id="view-stats">
+    <div class="view-title">Stats</div>
+    <div class="section">
+      <div class="section-label"><span>Habits</span></div>
+      <div id="stats-habits"></div>
+    </div>
+    <div class="section">
+      <div class="section-label"><span>Routines</span></div>
+      <div id="stats-routines" style="padding-bottom:60px;"></div>
+    </div>
   </div>
 
   <!-- JOURNAL -->
@@ -1409,6 +1472,10 @@
           <button type="button" class="mood-btn" data-mood="😄" onclick="pickMood(this)">😄</button>
           <button type="button" class="mood-btn" data-mood="🤩" onclick="pickMood(this)">🤩</button>
         </div>
+        <div>
+          <div class="field-label">One good thing</div>
+          <input type="text" id="journal-good" placeholder="One good thing about today">
+        </div>
         <textarea id="journal-text" placeholder="How'd today go?"></textarea>
         <div class="form-actions">
           <button class="btn" id="journal-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromJournalForm()">Delete</button>
@@ -1420,89 +1487,55 @@
     </div>
   </div>
 
-  <!-- MEALS -->
-  <div class="view" id="view-meals">
-    <div class="view-title">Meal prep</div>
-    <div class="mode-tabs">
-      <button class="meal-tab active" data-mmode="plan" onclick="switchMealMode('plan')">Plan</button>
-      <button class="meal-tab" data-mmode="shopping" onclick="switchMealMode('shopping')">Shopping list</button>
-      <button class="meal-tab" data-mmode="fridge" onclick="switchMealMode('fridge')">Fridge</button>
+  <!-- SHOPPING (replaces Meal prep; meal plans and fridge items stay in saved data) -->
+  <div class="view" id="view-shopping">
+    <div class="view-title">Shopping</div>
+    <div class="mode-tabs" id="shopping-tabs">
+      <button class="meal-tab active" data-slist="grocery" onclick="switchShoppingList('grocery')">Grocery</button>
+      <button class="meal-tab" data-slist="cleaning" onclick="switchShoppingList('cleaning')">Cleaning</button>
+      <button class="meal-tab" data-slist="other" onclick="switchShoppingList('other')">Other</button>
     </div>
-
-    <div id="meal-mode-plan" class="meal-mode active">
-      <div class="fab" onclick="openNewMealForm()"><span class="plus">+</span> Add meal</div>
-      <div class="add-form" id="form-meal">
-        <div class="form-heading" id="meal-form-heading">New meal</div>
-        <input type="hidden" id="meal-editing-id" value="">
-        <div class="form-row">
-          <input type="date" id="meal-date">
-          <select id="meal-type" style="background:var(--bg);border:1px solid var(--rule);color:var(--ink);border-radius:14px;padding:9px 10px;font-family:inherit;">
-            <option value="Breakfast">Breakfast</option>
-            <option value="Lunch">Lunch</option>
-            <option value="Dinner">Dinner</option>
-            <option value="Snack">Snack</option>
-          </select>
-        </div>
-        <input type="text" id="meal-text" placeholder="What's cooking">
-        <div class="form-actions">
-          <button class="btn" id="meal-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromMealForm()">Delete</button>
-          <button class="btn" onclick="toggleForm('meal')">Cancel</button>
-          <button class="btn primary" id="meal-save-btn" onclick="saveMeal()">Add to plan</button>
-        </div>
+    <div class="fab" onclick="openNewShoppingForm()"><span class="plus">+</span> <span id="shopping-add-label">Add grocery item</span></div>
+    <div class="add-form" id="form-shopping">
+      <div class="form-heading" id="shopping-form-heading">New item</div>
+      <input type="hidden" id="shopping-editing-id" value="">
+      <input type="text" id="shopping-text" placeholder="What do you need">
+      <select id="shopping-list-select">
+        <option value="grocery">Grocery list</option>
+        <option value="cleaning">Cleaning list</option>
+        <option value="other">Other list</option>
+      </select>
+      <div class="form-actions">
+        <button class="btn" onclick="toggleForm('shopping')">Cancel</button>
+        <button class="btn primary" id="shopping-save-btn" onclick="saveShoppingItem()">Add</button>
       </div>
-      <div id="meals-list"></div>
     </div>
-
-    <div id="meal-mode-shopping" class="meal-mode">
-      <div class="fab" onclick="openNewShoppingForm()"><span class="plus">+</span> Add item</div>
-      <div class="add-form" id="form-shopping">
-        <div class="form-heading" id="shopping-form-heading">New item</div>
-        <input type="hidden" id="shopping-editing-id" value="">
-        <input type="text" id="shopping-text" placeholder="What do you need">
-        <div class="form-actions">
-          <button class="btn" onclick="toggleForm('shopping')">Cancel</button>
-          <button class="btn primary" id="shopping-save-btn" onclick="saveShoppingItem()">Add</button>
-        </div>
-      </div>
-      <div id="shopping-list"></div>
-    </div>
-
-    <div id="meal-mode-fridge" class="meal-mode">
-      <div class="fab" onclick="openNewFridgeForm()"><span class="plus">+</span> Add to fridge</div>
-      <div class="add-form" id="form-fridge">
-        <div class="form-heading" id="fridge-form-heading">New item</div>
-        <input type="hidden" id="fridge-editing-id" value="">
-        <input type="text" id="fridge-text" placeholder="What is it">
-        <div class="form-row">
-          <div style="flex:1;">
-            <div class="field-label">Bought on</div>
-            <input type="date" id="fridge-bought">
-          </div>
-          <div style="flex:1;">
-            <div class="field-label">Expiration</div>
-            <input type="date" id="fridge-expires">
-          </div>
-        </div>
-        <div class="form-actions">
-          <button class="btn" id="fridge-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromFridgeForm()">Delete</button>
-          <button class="btn" onclick="toggleForm('fridge')">Cancel</button>
-          <button class="btn primary" id="fridge-save-btn" onclick="saveFridgeItem()">Add</button>
-        </div>
-      </div>
-      <div id="fridge-list"></div>
-    </div>
+    <div id="shopping-list"></div>
   </div>
 
   <!-- PLANNING -->
   <div class="view" id="view-planning">
     <div class="view-title">Planning</div>
-    <div class="fab" onclick="openNewPlanForm()"><span class="plus">+</span> Add to the list</div>
+    <div class="fab" onclick="openNewPlanForm()"><span class="plus">+</span> Add a project</div>
     <div class="add-form" id="form-plan">
-      <div class="form-heading" id="plan-form-heading">New item</div>
+      <div class="form-heading" id="plan-form-heading">New project</div>
       <input type="hidden" id="plan-editing-id" value="">
-      <input type="text" id="plan-text" placeholder="Something to plan for, no rush">
-      <textarea id="plan-notes" placeholder="How can we accomplish this?"></textarea>
+      <input type="text" id="plan-text" placeholder="Project name">
+      <div>
+        <div class="field-label">Next necessary step (shows on Today)</div>
+        <input type="text" id="plan-next" placeholder="The very next thing to do">
+      </div>
+      <div>
+        <div class="field-label">Ideal due date</div>
+        <input type="date" id="plan-due">
+      </div>
+      <div>
+        <div class="field-label">Brainstorm</div>
+        <textarea id="plan-notes" style="min-height:110px;" placeholder="Ideas, questions, how to get it done"></textarea>
+      </div>
+      <div class="plan-steps-done" id="plan-steps-done"></div>
       <div class="form-actions">
+        <button class="btn" id="plan-delete-btn" style="display:none;color:var(--danger);border-color:var(--danger);" onclick="deleteFromPlanForm()">Delete</button>
         <button class="btn" onclick="toggleForm('plan')">Cancel</button>
         <button class="btn primary" id="plan-save-btn" onclick="savePlan()">Add</button>
       </div>
@@ -1644,11 +1677,12 @@
           <option value="tasks">Opens Tasks</option>
           <option value="schedule">Opens Schedule</option>
           <option value="notes">Opens Notes</option>
-          <option value="meals">Opens Meals</option>
+          <option value="shopping">Opens Shopping list</option>
           <option value="bills">Opens Bills</option>
           <option value="planning">Opens Planning</option>
           <option value="pets">Opens Pets</option>
         </select>
+        <label class="check-toggle"><input type="checkbox" id="routine-morning-skipwd"> Skip on work days (days with a work call)</label>
         <div class="form-actions">
           <button class="btn" onclick="toggleForm('routine-morning')">Cancel</button>
           <button class="btn primary" id="routine-morning-save-btn" onclick="saveRoutineItem('morning')">Add</button>
@@ -1674,11 +1708,12 @@
           <option value="tasks">Opens Tasks</option>
           <option value="schedule">Opens Schedule</option>
           <option value="notes">Opens Notes</option>
-          <option value="meals">Opens Meals</option>
+          <option value="shopping">Opens Shopping list</option>
           <option value="bills">Opens Bills</option>
           <option value="planning">Opens Planning</option>
           <option value="pets">Opens Pets</option>
         </select>
+        <label class="check-toggle"><input type="checkbox" id="routine-afternoon-skipwd"> Skip on work days (days with a work call)</label>
         <div class="form-actions">
           <button class="btn" onclick="toggleForm('routine-afternoon')">Cancel</button>
           <button class="btn primary" id="routine-afternoon-save-btn" onclick="saveRoutineItem('afternoon')">Add</button>
@@ -1704,11 +1739,12 @@
           <option value="tasks">Opens Tasks</option>
           <option value="schedule">Opens Schedule</option>
           <option value="notes">Opens Notes</option>
-          <option value="meals">Opens Meals</option>
+          <option value="shopping">Opens Shopping list</option>
           <option value="bills">Opens Bills</option>
           <option value="planning">Opens Planning</option>
           <option value="pets">Opens Pets</option>
         </select>
+        <label class="check-toggle"><input type="checkbox" id="routine-night-skipwd"> Skip on work days (days with a work call)</label>
         <div class="form-actions">
           <button class="btn" onclick="toggleForm('routine-night')">Cancel</button>
           <button class="btn primary" id="routine-night-save-btn" onclick="saveRoutineItem('night')">Add</button>
@@ -1834,13 +1870,14 @@
   <nav id="nav-personal">
     <button data-view="habits" onclick="switchView('habits')"><span class="dot"></span>Habits</button>
     <button data-view="routines" onclick="switchView('routines')"><span class="dot"></span>Routines</button>
+    <button data-view="stats" onclick="switchView('stats')"><span class="dot"></span>Stats</button>
     <button data-view="planning" onclick="switchView('planning')"><span class="dot"></span>Planning</button>
     <button data-view="journal" onclick="switchView('journal')"><span class="dot"></span>Journal</button>
   </nav>
 
   <nav id="nav-home">
     <button data-view="cleaning" onclick="switchView('cleaning')"><span class="dot"></span>Cleaning</button>
-    <button data-view="meals" onclick="switchView('meals')"><span class="dot"></span>Meals</button>
+    <button data-view="shopping" onclick="switchView('shopping')"><span class="dot"></span>Shopping</button>
     <button data-view="bills" onclick="switchView('bills')"><span class="dot"></span>Bills</button>
   </nav>
 
@@ -1862,6 +1899,8 @@ let cleaningNeedsSave = false;
 let mealMode = 'plan';
 let currentMode = 'work';
 
+// Habits and routines both roll over at 3 AM (Dec 27): before 3 AM it is still "yesterday".
+function habitDayISO(){ return routineDayISO(); }
 function routineDayISO(){
   const now = new Date();
   const shifted = new Date(now);
@@ -1927,12 +1966,28 @@ function ensureShape(){
   ensureCleaning();
 }
 
+// ---- Work-day routines (Dec 27): steps marked "Skip on work days" drop out on any day
+// with a work call. If that would leave nothing, the full routine is used.
+function isWorkDay(iso){
+  return (data.schedule || []).some(s => s.date === iso && (s.type || 'call') === 'call');
+}
+function routineActiveItems(key, iso){
+  const items = (data.routines[key] && data.routines[key].items) || [];
+  if(!isWorkDay(iso)) return items;
+  const short = items.filter(i => !i.skipWorkday);
+  return short.length ? short : items;
+}
+function routineCompleteOn(key, iso){
+  const act = routineActiveItems(key, iso);
+  return !!(act.length && act.every(i => i.done));
+}
+
 function checkRoutineReset(){
   const currentDay = routineDayISO();
   if(data.routines.lastReset === currentDay) return;
   ['morning','afternoon','night'].forEach(key => {
     const r = data.routines[key];
-    if(r.items.length && r.items.every(i => i.done) && data.routines.lastReset){
+    if(data.routines.lastReset && routineCompleteOn(key, data.routines.lastReset)){
       if(!r.log.includes(data.routines.lastReset)) r.log.push(data.routines.lastReset);
     }
     r.items.forEach(i => i.done = false);
@@ -1943,7 +1998,7 @@ function checkRoutineReset(){
 
 function routineStreak(key){
   const r = data.routines[key];
-  let count = (r.items.length && r.items.every(i => i.done)) ? 1 : 0;
+  let count = routineCompleteOn(key, routineDayISO()) ? 1 : 0;
   let d = new Date();
   if(d.getHours() < 3) d.setDate(d.getDate() - 1);
   d.setDate(d.getDate() - 1);
@@ -2910,6 +2965,32 @@ function saveTask(){
   renderAll();
 }
 
+// ---- Reschedule from Today (Dec 27): tap a task (or Later) to move its due date.
+let reschedOpenId = null;
+function toggleTaskResched(id){
+  reschedOpenId = (reschedOpenId === id) ? null : id;
+  renderAll();
+}
+function reschedPanelHtml(t){
+  const tomorrow = isoAdd(todayISO(), 1);
+  return `<div class="resched-panel">
+    <span class="lbl">Move to</span>
+    <button class="clean-link" onclick="rescheduleTask('${t.id}', isoAdd(todayISO(), 1))">Tomorrow</button>
+    <button class="clean-link" onclick="rescheduleTask('${t.id}', isoAdd(todayISO(), 3))">In 3 days</button>
+    <button class="clean-link" onclick="rescheduleTask('${t.id}', isoAdd(todayISO(), 7))">Next week</button>
+    <input type="date" min="${tomorrow}" aria-label="Pick a date" onchange="if(this.value) rescheduleTask('${t.id}', this.value)">
+    <button class="clean-link" onclick="toggleTaskResched('${t.id}')">Cancel</button>
+  </div>`;
+}
+function rescheduleTask(id, iso){
+  const t = data.tasks.find(x => x.id === id);
+  if(!t || !/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return;
+  t.due = iso;
+  reschedOpenId = null;
+  saveData();
+  renderAll();
+}
+
 function toggleTask(id){
   const t = data.tasks.find(t => t.id === id);
   if(t){ t.done = !t.done; saveData(); renderAll(); }
@@ -2990,6 +3071,7 @@ function deleteNote(id){
 function openNewHabitForm(){
   document.getElementById('habit-editing-id').value = '';
   document.getElementById('habit-name').value = '';
+  document.getElementById('habit-goal').value = '';
   document.getElementById('habit-form-heading').textContent = 'New habit';
   document.getElementById('habit-save-btn').textContent = 'Add habit';
   document.getElementById('form-habit').classList.add('open');
@@ -3000,6 +3082,7 @@ function editHabit(id){
   if(!h) return;
   document.getElementById('habit-editing-id').value = h.id;
   document.getElementById('habit-name').value = h.name;
+  document.getElementById('habit-goal').value = habitGoal(h) < 7 ? String(habitGoal(h)) : '';
   document.getElementById('habit-form-heading').textContent = 'Edit habit';
   document.getElementById('habit-save-btn').textContent = 'Save changes';
   document.getElementById('form-habit').classList.add('open');
@@ -3008,12 +3091,15 @@ function editHabit(id){
 function saveHabit(){
   const editingId = document.getElementById('habit-editing-id').value;
   const name = document.getElementById('habit-name').value.trim();
+  const goal = Number(document.getElementById('habit-goal').value) || 0;
   if(!name) return;
   if(editingId){
     const h = data.habits.find(x => x.id === editingId);
-    if(h) h.name = name;
+    if(h){ h.name = name; if(goal >= 1 && goal <= 6) h.perWeek = goal; else delete h.perWeek; }
   } else {
-    data.habits.push({ id: uid(), name, doneDates: [] });
+    const h = { id: uid(), name, doneDates: [] };
+    if(goal >= 1 && goal <= 6) h.perWeek = goal;
+    data.habits.push(h);
   }
   saveData();
   toggleForm('habit');
@@ -3037,7 +3123,7 @@ function deleteHabit(id){
 
 function habitStreak(h){
   let count = 0;
-  let d = new Date();
+  let d = new Date(habitDayISO() + 'T00:00:00');
   while(true){
     const iso = isoOf(d);
     if(h.doneDates.includes(iso)){ count++; d.setDate(d.getDate()-1); }
@@ -3047,8 +3133,7 @@ function habitStreak(h){
 }
 
 function currentMonthKey(){
-  const now = new Date();
-  return now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  return habitDayISO().slice(0, 7);   // habits/routines month, rolls over at 3 AM
 }
 
 function monthCountFromDates(dates){
@@ -3056,22 +3141,124 @@ function monthCountFromDates(dates){
   return dates.filter(d => d.startsWith(ym)).length;
 }
 
+// ---- Weekly goals + stats (Dec 27). perWeek 1-6 = times a week; missing = every day.
+function habitGoal(h){ const n = Number(h && h.perWeek); return (n >= 1 && n <= 6) ? n : 7; }
+function habitGoalLabel(h){ const g = habitGoal(h); return g === 7 ? 'every day' : (g === 1 ? 'once a week' : g + ' times a week'); }
+function countInWeek(dates, ws){ const we = isoAdd(ws, 6); return dates.filter(d => d >= ws && d <= we).length; }
+function habitWeekCount(h, ws){ return countInWeek(h.doneDates || [], ws || weekStartISO(habitDayISO())); }
+// Weeks in a row with the goal met; this week counts once it's met.
+function weekStreakOf(dates, goal){
+  let ws = weekStartISO(habitDayISO()), n = 0;
+  if(countInWeek(dates, ws) >= goal) n++;
+  ws = isoAdd(ws, -7);
+  for(let i = 0; i < 520 && countInWeek(dates, ws) >= goal; i++){ n++; ws = isoAdd(ws, -7); }
+  return n;
+}
+function bestWeekStreakOf(dates, goal){
+  if(!dates.length) return 0;
+  const first = weekStartISO([...dates].sort()[0]);
+  let ws = first, run = 0, best = 0;
+  const end = weekStartISO(habitDayISO());
+  while(ws <= end){ if(countInWeek(dates, ws) >= goal){ run++; best = Math.max(best, run); } else if(ws !== end) run = 0; ws = isoAdd(ws, 7); }
+  return best;
+}
+// Days in a row, ending today (or yesterday, if today isn't done yet).
+function dayStreakOf(dates, today){
+  const set = new Set(dates);
+  let d = set.has(today) ? today : isoAdd(today, -1), n = 0;
+  while(set.has(d) && n < 3660){ n++; d = isoAdd(d, -1); }
+  return n;
+}
+function bestDayStreakOf(dates){
+  const u = [...new Set(dates)].sort();
+  let best = 0, run = 0, prev = '';
+  u.forEach(d => { run = (prev && isoAdd(prev, 1) === d) ? run + 1 : 1; best = Math.max(best, run); prev = d; });
+  return best;
+}
+// Full days missed in a row before today (0 if done today or yesterday). null = never done.
+function daysMissedOf(dates, today){
+  const past = dates.filter(d => d <= today).sort();
+  if(!past.length) return null;
+  const last = past[past.length - 1];
+  return last === today ? 0 : Math.max(0, daysBetween(last, today) - 1);
+}
+function weeksMissedOf(dates, goal){
+  let ws = isoAdd(weekStartISO(habitDayISO()), -7), n = 0;
+  if(!dates.length) return null;
+  const first = weekStartISO([...dates].sort()[0]);
+  while(ws >= first && countInWeek(dates, ws) < goal && n < 520){ n++; ws = isoAdd(ws, -7); }
+  return n;
+}
+function routineDoneDates(key){
+  const r = data.routines[key];
+  const out = [...(r.log || [])];
+  const rd = routineDayISO();
+  if(routineCompleteOn(key, rd) && !out.includes(rd)) out.push(rd);
+  return out;
+}
+
+function statsStripHtml(dates, today){
+  const set = new Set(dates);
+  let sq = '';
+  for(let i = 29; i >= 0; i--){ const d = isoAdd(today, -i); sq += `<span class="sq ${set.has(d) ? 'on' : ''} ${i === 0 ? 'today' : ''}" title="${d}"></span>`; }
+  return `<div class="stats-strip">${sq}</div><div class="stats-strip-legend"><span>30 days ago</span><span>today</span></div>`;
+}
+function statsCardHtml(name, dates, goal, today){
+  const cell = (k, v, bad) => `<div><div class="k">${k}</div><div class="v ${bad ? 'bad' : ''}">${v}</div></div>`;
+  let cells;
+  if(goal === 7){
+    const last30 = dates.filter(d => d > isoAdd(today, -30) && d <= today).length;
+    const missed = daysMissedOf(dates, today);
+    const cur = dayStreakOf(dates, today), best = bestDayStreakOf(dates);
+    cells = cell('Last 30 days', `${last30} of 30 (${Math.round(last30 / 30 * 100)}%)`) +
+      cell('Missed in a row', missed === null ? 'not started' : missed + (missed === 1 ? ' day' : ' days'), missed !== null && missed >= 2) +
+      cell('Current streak', cur + (cur === 1 ? ' day' : ' days')) +
+      cell('Best streak', best + (best === 1 ? ' day' : ' days'));
+  } else {
+    let hit = 0, ws = weekStartISO(today);
+    for(let i = 0; i < 8; i++){ ws = isoAdd(ws, -7); if(countInWeek(dates, ws) >= goal) hit++; }
+    const missed = weeksMissedOf(dates, goal);
+    const cur = weekStreakOf(dates, goal), best = bestWeekStreakOf(dates, goal);
+    cells = cell('This week', `${countInWeek(dates, weekStartISO(today))} of ${goal}`) +
+      cell('Last 8 weeks', `${hit} of 8 hit`) +
+      cell('Weeks missed in a row', missed === null ? 'not started' : missed, missed !== null && missed >= 1) +
+      cell('Current / best streak', `${cur} / ${best} wk`);
+  }
+  return `<div class="stats-card"><div class="stats-name"><span>${escapeHtml(name)}</span></div><div class="stats-grid">${cells}</div>${statsStripHtml(dates, today)}</div>`;
+}
+
+function renderStats(){
+  const hEl = document.getElementById('stats-habits');
+  const rEl = document.getElementById('stats-routines');
+  if(!hEl || !rEl) return;
+  const today = habitDayISO();
+  hEl.innerHTML = data.habits.length ? data.habits.map(h =>
+    statsCardHtml(h.name + ' · ' + habitGoalLabel(h), h.doneDates || [], habitGoal(h), today)).join('')
+    : '<div class="empty">No habits yet.</div>';
+  const names = { morning: 'Morning routine', afternoon: 'Afternoon routine', night: 'Night routine' };
+  const keys = ['morning','afternoon','night'].filter(k => data.routines[k] && data.routines[k].items.length);
+  rEl.innerHTML = keys.length ? keys.map(k => statsCardHtml(names[k], routineDoneDates(k), 7, routineDayISO())).join('')
+    : '<div class="empty">No routines set up yet.</div>';
+}
+
 function renderHabits(){
   const el = document.getElementById('habits-list');
-  const today = todayISO();
-  const weekStart = startOfWeek(new Date());
+  const today = habitDayISO();
+  const weekStart = startOfWeek(new Date(today + 'T00:00:00'));
   const weekDays = [];
   for(let i=0;i<7;i++){ const d = new Date(weekStart); d.setDate(d.getDate()+i); weekDays.push(d); }
 
   el.innerHTML = data.habits.length ? data.habits.map(h => {
-    const streak = habitStreak(h);
+    const goal = habitGoal(h);
+    const streak = goal === 7 ? habitStreak(h) : weekStreakOf(h.doneDates, goal);
     const monthCount = monthCountFromDates(h.doneDates);
+    const weekN = habitWeekCount(h);
     return `<div class="habit-row">
       <div class="habit-top">
         <div class="habit-name" style="cursor:pointer;" onclick="editHabit('${h.id}')">${escapeHtml(h.name)}</div>
         <div style="display:flex;align-items:center;gap:10px;">
-          ${streak > 0 ? `<span class="habit-streak">🔥 ${streak}</span>` : ''}
-          <span class="habit-month-count">${monthCount} this month</span>
+          ${streak > 0 ? `<span class="habit-streak">🔥 ${streak}${goal === 7 ? '' : ' wk'}</span>` : ''}
+          <span class="habit-month-count">${goal === 7 ? monthCount + ' this month' : weekN + ' of ' + goal + ' this week'}</span>
           <span class="del" onclick="deleteHabit('${h.id}')">✕</span>
         </div>
       </div>
@@ -3092,6 +3279,7 @@ function renderHabits(){
 function openNewJournalForm(){
   document.getElementById('journal-editing-id').value = '';
   document.getElementById('journal-text').value = '';
+  document.getElementById('journal-good').value = '';
   pickedMood = '🙂';
   document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('selected', b.dataset.mood === pickedMood));
   document.getElementById('journal-form-heading').textContent = 'New entry';
@@ -3104,7 +3292,8 @@ function editJournal(id){
   const j = data.journal.find(x => x.id === id);
   if(!j) return;
   document.getElementById('journal-editing-id').value = j.id;
-  document.getElementById('journal-text').value = j.text;
+  document.getElementById('journal-text').value = j.text || '';
+  document.getElementById('journal-good').value = j.goodThing || '';
   pickedMood = j.mood;
   document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('selected', b.dataset.mood === pickedMood));
   document.getElementById('journal-form-heading').textContent = 'Edit entry';
@@ -3122,12 +3311,13 @@ function deleteFromJournalForm(){
 function saveJournal(){
   const editingId = document.getElementById('journal-editing-id').value;
   const text = document.getElementById('journal-text').value.trim();
-  if(!text) return;
+  const goodThing = document.getElementById('journal-good').value.trim();
+  if(!text && !goodThing) return;
   if(editingId){
     const j = data.journal.find(x => x.id === editingId);
-    if(j){ j.text = text; j.mood = pickedMood; }
+    if(j){ j.text = text; j.mood = pickedMood; j.goodThing = goodThing; }
   } else {
-    data.journal.unshift({ id: uid(), date: todayISO(), mood: pickedMood, text, createdAt: Date.now() });
+    data.journal.unshift({ id: uid(), date: todayISO(), mood: pickedMood, text, goodThing, createdAt: Date.now() });
   }
   saveData();
   toggleForm('journal');
@@ -3189,7 +3379,8 @@ function renderJournal(){
               <span>${new Date(j.createdAt).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span>
               <span class="del" style="margin-left:auto;cursor:pointer;" onclick="event.stopPropagation(); deleteJournal('${j.id}')">delete</span>
             </div>
-            <div class="je-text">${escapeHtml(j.text)}</div>
+            ${j.goodThing ? `<div class="je-good"><span class="k">✦ One good thing:</span> ${escapeHtml(j.goodThing)}</div>` : ''}
+            ${j.text ? `<div class="je-text">${escapeHtml(j.text)}</div>` : ''}
           </div>`).join('')}
       </div>
     </div>`;
@@ -3269,10 +3460,39 @@ function renderMeals(){
     </div>`).join('') : '<div class="empty">No meals planned yet.</div>';
 }
 
+// ---- Shopping lists (Dec 27): grocery, cleaning, other. Items saved before
+// Dec 27 have no list and count as grocery; nothing in saved data is rewritten.
+const SHOPPING_LISTS = { grocery: 'Grocery', cleaning: 'Cleaning', other: 'Other' };
+let shoppingListKey = 'grocery';
+function shopListOf(i){ return (i && SHOPPING_LISTS[i.list]) ? i.list : 'grocery'; }
+function switchShoppingList(key){
+  if(!SHOPPING_LISTS[key]) key = 'grocery';
+  shoppingListKey = key;
+  document.querySelectorAll('#shopping-tabs .meal-tab').forEach(b => b.classList.toggle('active', b.dataset.slist === key));
+  const lbl = document.getElementById('shopping-add-label');
+  if(lbl) lbl.textContent = 'Add ' + SHOPPING_LISTS[key].toLowerCase() + ' item';
+  const form = document.getElementById('form-shopping');
+  if(form && form.classList.contains('open') && !document.getElementById('shopping-editing-id').value){
+    document.getElementById('shopping-list-select').value = key;
+  }
+  renderShoppingList();
+}
+function openShopping(key){
+  openStepLink('shopping');
+  switchShoppingList(key || 'grocery');
+}
+function renderTodayShopLabel(){
+  const el = document.getElementById('today-shop-label');
+  if(!el) return;
+  const n = data.shoppingList.filter(i => !i.done && shopListOf(i) === 'grocery').length;
+  el.textContent = n ? 'Shopping list · ' + n : 'Shopping list';
+}
+
 function openNewShoppingForm(){
   document.getElementById('shopping-editing-id').value = '';
   document.getElementById('shopping-text').value = '';
-  document.getElementById('shopping-form-heading').textContent = 'New item';
+  document.getElementById('shopping-list-select').value = shoppingListKey;
+  document.getElementById('shopping-form-heading').textContent = 'New ' + SHOPPING_LISTS[shoppingListKey].toLowerCase() + ' item';
   document.getElementById('shopping-save-btn').textContent = 'Add';
   document.getElementById('form-shopping').classList.add('open');
 }
@@ -3282,6 +3502,7 @@ function editShoppingItem(id){
   if(!item) return;
   document.getElementById('shopping-editing-id').value = item.id;
   document.getElementById('shopping-text').value = item.text;
+  document.getElementById('shopping-list-select').value = shopListOf(item);
   document.getElementById('shopping-form-heading').textContent = 'Edit item';
   document.getElementById('shopping-save-btn').textContent = 'Save changes';
   document.getElementById('form-shopping').classList.add('open');
@@ -3290,12 +3511,14 @@ function editShoppingItem(id){
 function saveShoppingItem(){
   const editingId = document.getElementById('shopping-editing-id').value;
   const text = document.getElementById('shopping-text').value.trim();
+  const sel = document.getElementById('shopping-list-select').value;
+  const list = SHOPPING_LISTS[sel] ? sel : shoppingListKey;
   if(!text) return;
   if(editingId){
     const item = data.shoppingList.find(x => x.id === editingId);
-    if(item) item.text = text;
+    if(item){ item.text = text; if(list !== shopListOf(item)) item.list = list; }
   } else {
-    data.shoppingList.push({ id: uid(), text, done:false });
+    data.shoppingList.push({ id: uid(), text, done:false, list });
   }
   saveData();
   toggleForm('shopping');
@@ -3314,24 +3537,31 @@ function deleteShoppingItem(id){
 }
 
 function clearCheckedShopping(){
-  const checkedCount = data.shoppingList.filter(x => x.done).length;
+  const inList = x => x.done && shopListOf(x) === shoppingListKey;
+  const checkedCount = data.shoppingList.filter(inList).length;
   if(!checkedCount) return;
-  data.shoppingList.filter(x => x.done).forEach(x => markDeleted(x.id));
-  data.shoppingList = data.shoppingList.filter(x => !x.done);
+  data.shoppingList.filter(inList).forEach(x => markDeleted(x.id));
+  data.shoppingList = data.shoppingList.filter(x => !inList(x));
   saveData();
   renderAll();
 }
 
 function renderShoppingList(){
   const el = document.getElementById('shopping-list');
-  const items = data.shoppingList;
+  if(!el) return;
+  const items = data.shoppingList.filter(i => shopListOf(i) === shoppingListKey);
+  document.querySelectorAll('#shopping-tabs .meal-tab').forEach(b => {
+    const k = b.dataset.slist;
+    const n = data.shoppingList.filter(i => !i.done && shopListOf(i) === k).length;
+    b.textContent = SHOPPING_LISTS[k] + (n ? ' (' + n + ')' : '');
+  });
   const clearRow = items.some(i => i.done) ? `<div class="routine-reset" style="margin-bottom:10px;cursor:pointer;" onclick="clearCheckedShopping()">Clear checked items</div>` : '';
   el.innerHTML = clearRow + (items.length ? items.map(i => `
     <div class="plan-row">
       <div class="checkbox ${i.done?'checked':''}" onclick="toggleShoppingItem('${i.id}')"></div>
       <div class="body" style="cursor:pointer;" onclick="editShoppingItem('${i.id}')"><div class="title task-text ${i.done?'done':''}">${escapeHtml(i.text)}</div></div>
       <div class="del" onclick="deleteShoppingItem('${i.id}')">✕</div>
-    </div>`).join('') : '<div class="empty">Shopping list is empty.</div>');
+    </div>`).join('') : '<div class="empty">Your ' + SHOPPING_LISTS[shoppingListKey].toLowerCase() + ' list is empty.</div>');
 }
 
 function openNewFridgeForm(){
@@ -3995,12 +4225,27 @@ function renderBills(){
   }).join('') : '<div class="empty">No bills tracked yet.</div>';
 }
 
+// ---- Planning projects (Dec 27): title list; tapping opens the full card with
+// Next necessary step, Ideal due date and Brainstorm. Brainstorm is the old
+// "notes" field, so earlier notes show up there. The next step also shows on
+// Today; checking it off there moves it to the card's done-steps list.
+function planStepsDoneHtml(p){
+  const steps = (p && Array.isArray(p.stepsDone)) ? p.stepsDone : [];
+  if(!steps.length) return '';
+  return '<div class="field-label">Steps done</div>' + steps.slice().reverse().map(st =>
+    `<div class="ps"><span class="t">${escapeHtml(st.text)}</span> · ${fmtDate(st.date)}</div>`).join('');
+}
+
 function openNewPlanForm(){
   document.getElementById('plan-editing-id').value = '';
   document.getElementById('plan-text').value = '';
+  document.getElementById('plan-next').value = '';
+  document.getElementById('plan-due').value = '';
   document.getElementById('plan-notes').value = '';
-  document.getElementById('plan-form-heading').textContent = 'New item';
+  document.getElementById('plan-steps-done').innerHTML = '';
+  document.getElementById('plan-form-heading').textContent = 'New project';
   document.getElementById('plan-save-btn').textContent = 'Add';
+  document.getElementById('plan-delete-btn').style.display = 'none';
   document.getElementById('form-plan').classList.add('open');
 }
 
@@ -4009,26 +4254,105 @@ function editPlan(id){
   if(!p) return;
   document.getElementById('plan-editing-id').value = p.id;
   document.getElementById('plan-text').value = p.text;
+  document.getElementById('plan-next').value = p.nextStep || '';
+  document.getElementById('plan-due').value = p.due || '';
   document.getElementById('plan-notes').value = p.notes || '';
-  document.getElementById('plan-form-heading').textContent = 'Edit item';
+  document.getElementById('plan-steps-done').innerHTML = planStepsDoneHtml(p);
+  document.getElementById('plan-form-heading').textContent = 'Project';
   document.getElementById('plan-save-btn').textContent = 'Save changes';
+  document.getElementById('plan-delete-btn').style.display = 'inline-block';
   document.getElementById('form-plan').classList.add('open');
+}
+
+function deleteFromPlanForm(){
+  const editingId = document.getElementById('plan-editing-id').value;
+  if(editingId) deletePlan(editingId);
+  toggleForm('plan');
 }
 
 function savePlan(){
   const editingId = document.getElementById('plan-editing-id').value;
   const text = document.getElementById('plan-text').value.trim();
   const notes = document.getElementById('plan-notes').value.trim();
+  const nextStep = document.getElementById('plan-next').value.trim();
+  const due = document.getElementById('plan-due').value;
   if(!text) return;
   if(editingId){
     const p = data.planning.find(x => x.id === editingId);
-    if(p){ p.text = text; p.notes = notes; }
+    if(p){ p.text = text; p.notes = notes; p.nextStep = nextStep; p.due = due; }
   } else {
-    data.planning.push({ id: uid(), text, notes, done:false });
+    data.planning.push({ id: uid(), text, notes, nextStep, due, done:false });
   }
   saveData();
   toggleForm('plan');
   renderAll();
+}
+
+// Open projects by ideal due date (soonest first); no date after those; done projects last.
+function sortedPlanning(){
+  const idx = new Map(data.planning.map((p, i) => [p.id, i]));
+  return [...data.planning].sort((a, b) =>
+    (a.done ? 1 : 0) - (b.done ? 1 : 0) ||
+    (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99') ||
+    idx.get(a.id) - idx.get(b.id));
+}
+
+function completePlanStep(id){
+  const p = data.planning.find(x => x.id === id);
+  if(!p || !p.nextStep) return;
+  p.stepsDone = Array.isArray(p.stepsDone) ? p.stepsDone : [];
+  p.stepsDone.push({ text: p.nextStep, date: todayISO() });
+  p.nextStep = '';
+  saveData();
+  renderAll();
+}
+
+function undoPlanStep(id){
+  const p = data.planning.find(x => x.id === id);
+  if(!p || !Array.isArray(p.stepsDone) || !p.stepsDone.length) return;
+  const last = p.stepsDone[p.stepsDone.length - 1];
+  if(last.date !== todayISO() || p.nextStep) return;
+  p.stepsDone.pop();
+  p.nextStep = last.text;
+  saveData();
+  renderAll();
+}
+
+function openPlanCard(id){
+  openStepLink('planning');
+  editPlan(id);
+}
+
+function renderTodayPlanSteps(){
+  const el = document.getElementById('today-plan-steps');
+  const section = document.getElementById('today-plan-section');
+  if(!el || !section) return;
+  const today = todayISO();
+  const rows = sortedPlanning().filter(p => !p.done).map(p => {
+    const steps = Array.isArray(p.stepsDone) ? p.stepsDone : [];
+    const last = steps[steps.length - 1];
+    if(p.nextStep){
+      return `<div class="row">
+        <div class="checkbox" onclick="completePlanStep('${p.id}')"></div>
+        <div class="body" style="cursor:pointer;" onclick="openPlanCard('${p.id}')">
+          <div class="title">${escapeHtml(p.nextStep)}</div>
+          <div class="plan-step-of">${escapeHtml(p.text)}${p.due ? ` · <span class="${p.due < today ? 'clean-due-over' : ''}">due ${fmtDate(p.due)}</span>` : ''}</div>
+        </div>
+      </div>`;
+    }
+    if(last && last.date === today){
+      return `<div class="row">
+        <div class="checkbox checked" onclick="undoPlanStep('${p.id}')"></div>
+        <div class="body">
+          <div class="title task-text done">${escapeHtml(last.text)}</div>
+          <div class="plan-step-of">${escapeHtml(p.text)} · <span class="step-link" style="margin-left:0;" onclick="openPlanCard('${p.id}')">Set next step ›</span></div>
+        </div>
+      </div>`;
+    }
+    return '';
+  }).filter(Boolean);
+  section.style.display = rows.length ? '' : 'none';
+  el.innerHTML = rows.join('');
 }
 
 function togglePlan(id){
@@ -4044,18 +4368,23 @@ function deletePlan(id){
 
 function renderPlanning(){
   const el = document.getElementById('planning-list');
-  el.innerHTML = data.planning.length ? data.planning.map(p => `
+  const today = todayISO();
+  el.innerHTML = data.planning.length ? sortedPlanning().map(p => `
     <div class="plan-row">
       <div class="checkbox ${p.done?'checked':''}" onclick="togglePlan('${p.id}')"></div>
-      <div class="body" style="cursor:pointer;" onclick="editPlan('${p.id}')"><div class="title task-text ${p.done?'done':''}">${escapeHtml(p.text)}${p.notes ? ' <span class="notes-flag" title="Has notes">✎</span>' : ''}</div></div>
+      <div class="body" style="cursor:pointer;" onclick="editPlan('${p.id}')">
+        <div class="title task-text ${p.done?'done':''}">${escapeHtml(p.text)}</div>
+        ${p.due && !p.done ? `<div class="plan-due ${p.due < today ? 'overdue' : ''}">due ${fmtDate(p.due)}</div>` : ''}
+      </div>
       <div class="del" onclick="deletePlan('${p.id}')">✕</div>
-    </div>`).join('') : '<div class="empty">The list is wide open. Add whatever\'s on your mind.</div>';
+    </div>`).join('') : '<div class="empty">No projects yet. Add one and give it a next step.</div>';
 }
 
 function openNewRoutineForm(key){
   document.getElementById('routine-' + key + '-editing-id').value = '';
   document.getElementById('routine-' + key + '-text').value = '';
   document.getElementById('routine-' + key + '-link').value = '';
+  document.getElementById('routine-' + key + '-skipwd').checked = false;
   document.getElementById('routine-' + key + '-form-heading').textContent = 'New step';
   document.getElementById('routine-' + key + '-save-btn').textContent = 'Add';
   document.getElementById('form-routine-' + key).classList.add('open');
@@ -4066,7 +4395,8 @@ function editRoutineItem(key, id){
   if(!item) return;
   document.getElementById('routine-' + key + '-editing-id').value = item.id;
   document.getElementById('routine-' + key + '-text').value = item.text;
-  document.getElementById('routine-' + key + '-link').value = item.link || '';
+  document.getElementById('routine-' + key + '-link').value = (item.link === 'meals') ? 'shopping' : (item.link || '');
+  document.getElementById('routine-' + key + '-skipwd').checked = !!item.skipWorkday;
   document.getElementById('routine-' + key + '-form-heading').textContent = 'Edit step';
   document.getElementById('routine-' + key + '-save-btn').textContent = 'Save changes';
   document.getElementById('form-routine-' + key).classList.add('open');
@@ -4077,12 +4407,15 @@ function saveRoutineItem(key){
   const input = document.getElementById('routine-' + key + '-text');
   const text = input.value.trim();
   const link = document.getElementById('routine-' + key + '-link').value;
+  const skipWorkday = document.getElementById('routine-' + key + '-skipwd').checked;
   if(!text) return;
   if(editingId){
     const item = data.routines[key].items.find(i => i.id === editingId);
-    if(item){ item.text = text; item.link = link; }
+    if(item){ item.text = text; item.link = link; if(skipWorkday) item.skipWorkday = true; else delete item.skipWorkday; }
   } else {
-    data.routines[key].items.push({ id: uid(), text, done:false, link });
+    const it = { id: uid(), text, done:false, link };
+    if(skipWorkday) it.skipWorkday = true;
+    data.routines[key].items.push(it);
   }
   saveData();
   toggleForm('routine-' + key);
@@ -4118,7 +4451,7 @@ function renderRoutineList(key, elId){
   el.innerHTML = items.length ? items.map(i => `
     <div class="routine-row">
       <div class="checkbox ${i.done?'checked':''}" onclick="toggleRoutineItem('${key}','${i.id}')"></div>
-      <div class="body"><div class="title task-text ${i.done?'done':''}" style="cursor:pointer;" onclick="editRoutineItem('${key}','${i.id}')">${escapeHtml(i.text)}${stepLinkHtml(i)}</div></div>
+      <div class="body"><div class="title task-text ${i.done?'done':''}" style="cursor:pointer;" onclick="editRoutineItem('${key}','${i.id}')">${escapeHtml(i.text)}${i.skipWorkday ? '<span class="clean-tag">skip on work days</span>' : ''}${stepLinkHtml(i)}</div></div>
       <div class="del" onclick="deleteRoutineItem('${key}','${i.id}')">✕</div>
     </div>`).join('') : '<div class="empty">No steps yet. Add the first one.</div>';
 }
@@ -4127,11 +4460,11 @@ function renderRoutineProgress(key, elId){
   const el = document.getElementById(elId);
   const r = data.routines[key];
   const streak = routineStreak(key);
-  const today = todayISO();
-  const weekStart = startOfWeek(new Date());
+  const today = routineDayISO();
+  const weekStart = startOfWeek(new Date(today + 'T00:00:00'));
   const weekDays = [];
   for(let i=0;i<7;i++){ const d = new Date(weekStart); d.setDate(d.getDate()+i); weekDays.push(d); }
-  const todayDone = r.items.length && r.items.every(i => i.done);
+  const todayDone = routineCompleteOn(key, routineDayISO());
   let monthCount = monthCountFromDates(r.log);
   if(todayDone && today.startsWith(currentMonthKey()) && !r.log.includes(today)) monthCount++;
   el.innerHTML = `
@@ -4159,11 +4492,14 @@ function renderRoutines(){
 }
 
 function renderTodayRoutines(){
+  const rday = routineDayISO();
   ['morning','afternoon','night'].forEach(key => {
-    const items = data.routines[key].items;
+    const all = data.routines[key].items;
+    const items = routineActiveItems(key, rday);
+    const short = items.length < all.length;
     const doneCount = items.filter(i => i.done).length;
     const progEl = document.getElementById('routine-progress-' + key);
-    if(progEl) progEl.textContent = items.length ? `${doneCount}/${items.length}` : '';
+    if(progEl) progEl.textContent = items.length ? `${short ? 'work day · ' : ''}${doneCount}/${items.length}` : '';
     const listEl = document.getElementById('routine-today-list-' + key);
     listEl.innerHTML = items.length ? items.map(i => `
       <div class="routine-row">
@@ -4175,12 +4511,15 @@ function renderTodayRoutines(){
 
 function renderTodayHabits(){
   const el = document.getElementById('today-habits');
-  const today = todayISO();
+  const today = habitDayISO();
   el.innerHTML = data.habits.length ? data.habits.map(h => {
     const filled = h.doneDates.includes(today);
+    const goal = habitGoal(h);
+    const wk = habitWeekCount(h);
+    const sub = goal === 7 ? '' : `<div class="habit-goal-sub ${wk >= goal ? 'met' : ''}">${wk >= goal ? 'Goal met this week ✓ (' + wk + ' of ' + goal + ')' : wk + ' of ' + goal + ' this week'}</div>`;
     return `<div class="row">
       <div class="checkbox ${filled?'checked':''}" onclick="toggleHabitDay('${h.id}','${today}')"></div>
-      <div class="body"><div class="title">${escapeHtml(h.name)}</div></div>
+      <div class="body"><div class="title">${escapeHtml(h.name)}</div>${sub}</div>
     </div>`;
   }).join('') : '<div class="empty">No habits set up yet.</div>';
 }
@@ -4232,13 +4571,16 @@ function renderAll(){
     <div class="row">
       <div class="checkbox" onclick="toggleTask('${t.id}')"></div>
       <div class="body">
-        <div class="title" style="color:${t.kind === 'reminder' ? 'var(--reminder)' : 'var(--cat-' + (t.category || 'other') + ')'};">${escapeHtml(t.text)}</div>
+        <div class="title" style="cursor:pointer;color:${t.kind === 'reminder' ? 'var(--reminder)' : 'var(--cat-' + (t.category || 'other') + ')'};" onclick="toggleTaskResched('${t.id}')">${escapeHtml(t.text)}</div>
         <div class="task-due ${t.due < today ? 'overdue' : ''} mono">${t.due < today ? 'overdue — ' : 'due '}${fmtDate(t.due)}</div>
+        ${reschedOpenId === t.id ? reschedPanelHtml(t) : ''}
       </div>
+      ${reschedOpenId === t.id ? '' : `<div class="clean-actions"><button class="clean-link" onclick="toggleTaskResched('${t.id}')">Later</button></div>`}
     </div>`).join('') : '<div class="empty">Nothing due today.</div>';
+  renderTodayPlanSteps();
+  renderTodayShopLabel();
 
   renderTodayHabits();
-  renderTodayMeals();
   renderTodayPets();
   renderTodayRoutines();
 
@@ -4332,10 +4674,9 @@ function renderAll(){
     </div>`).join('') : '<div class="empty">No notes yet. Jot something down.</div>';
 
   renderHabits();
+  renderStats();
   if(journalUnlocked){ renderJournal(); } else { renderJournalLock(); }
-  renderMeals();
   renderShoppingList();
-  renderFridge();
   renderPlanning();
   renderRoutines();
   renderPets();
@@ -4438,7 +4779,8 @@ const ROUTINE_LINKS = {
   tasks:{ mode:'work', view:'tasks' },
   schedule:{ mode:'work', view:'schedule' },
   notes:{ mode:'work', view:'notes' },
-  meals:{ mode:'home', view:'meals' },
+  meals:{ mode:'home', view:'shopping' },   // older steps saved before Dec 27
+  shopping:{ mode:'home', view:'shopping' },
   bills:{ mode:'home', view:'bills' },
   planning:{ mode:'personal', view:'planning' },
   pets:{ mode:'others', view:'pets' }
